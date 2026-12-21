@@ -74,6 +74,14 @@ class ClientData:
         return format_size(self._traffic_total)
 
     @property
+    def raw_traffic_total(self) -> int:
+        return self._traffic_total
+
+    @property
+    def raw_traffic_used(self) -> int:
+        return self._traffic_used
+
+    @property
     def traffic_remaining(self) -> str:
         return format_size(self._traffic_remaining)
 

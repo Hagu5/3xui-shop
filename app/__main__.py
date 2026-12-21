@@ -96,6 +96,13 @@ async def on_startup(
         vpn_service=services.vpn,
         notification_service=services.notification,
     )
+    tasks.traffic_alerts.start_scheduler(
+        session_factory=db.session,
+        redis=redis,
+        bot=bot,
+        vpn_service=services.vpn,
+        notification_service=services.notification,
+    )
 
 
 async def main() -> None:
