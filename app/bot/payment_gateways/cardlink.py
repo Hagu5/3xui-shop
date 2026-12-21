@@ -114,7 +114,6 @@ class Cardlink(PaymentGateway):
             "order_id": str(uuid.uuid4()),
             "name": title,
             "description": description,
-            "type": "NORMAL",
             "currency_in": self.currency.code,
             "ttl": 3600,
             "success_url": f"https://t.me/{bot_username}",
