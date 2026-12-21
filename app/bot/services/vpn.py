@@ -124,7 +124,7 @@ class VPNService:
             return None
 
         subscription = extract_base_url(
-            url=user.server.host,
+            url=self.config.xui.PUBLIC_HOST or user.server.host,
             port=self.config.xui.SUBSCRIPTION_PORT,
             path=self.config.xui.SUBSCRIPTION_PATH,
         )
@@ -160,15 +160,37 @@ class VPNService:
             sub_id=user.vpn_id,
             total_gb=total_gb,
         )
-        inbound_id = await self.server_pool_service.get_inbound_id(connection.api)
 
         try:
-            await connection.api.client.add(inbound_id=inbound_id, clients=[new_client])
-            logger.info(f"Successfully created client for {user.tg_id}")
-            return True
+            inbounds: list[Inbound] = await connection.api.inbound.get_list()
         except Exception as exception:
-            logger.error(f"Error creating client for {user.tg_id}: {exception}")
+            logger.error(f"Error fetching inbounds for {user.tg_id}: {exception}")
             return False
+
+        added = 0
+        for inbound in inbounds:
+            existing = [
+                client
+                for client in (inbound.settings.clients or [])
+                if getattr(client, "email", None) == str(user.tg_id)
+            ]
+            if existing:
+                continue
+            try:
+                await connection.api.client.add(inbound_id=inbound.id, clients=[new_client])
+                added += 1
+            except Exception as exception:
+                logger.error(
+                    f"Error adding client {user.tg_id} to inbound {inbound.id} "
+                    f"({inbound.remark}): {exception}"
+                )
+
+        if added:
+            logger.info(f"Successfully created client for {user.tg_id} in {added} inbounds.")
+            return True
+
+        logger.critical(f"Client {user.tg_id} was not added to any inbound.")
+        return False
 
     async def update_client(
         self,
@@ -207,17 +229,40 @@ class VPNService:
 
             expiry_time = add_days_to_timestamp(timestamp=expiry_time_to_use, days=duration)
 
-            client.enable = enable
-            client.id = user.vpn_id
-            client.expiry_time = expiry_time
-            client.flow = flow
-            client.limit_ip = devices
-            client.sub_id = user.vpn_id
-            client.total_gb = total_gb
+            try:
+                inbounds: list[Inbound] = await connection.api.inbound.get_list()
+            except Exception as exception:
+                logger.error(f"Error fetching inbounds for {user.tg_id}: {exception}")
+                return False
 
-            await connection.api.client.update(client_uuid=client.id, client=client)
-            logger.info(f"Client {user.tg_id} updated successfully.")
-            return True
+            updated = 0
+            for inbound in inbounds:
+                for inbound_client in (inbound.settings.clients or []):
+                    if getattr(inbound_client, "email", None) != str(user.tg_id):
+                        continue
+                    inbound_client.enable = enable
+                    inbound_client.id = user.vpn_id
+                    inbound_client.expiry_time = expiry_time
+                    inbound_client.flow = flow
+                    inbound_client.limit_ip = devices
+                    inbound_client.sub_id = user.vpn_id
+                    inbound_client.total_gb = total_gb
+                    try:
+                        await connection.api.client.update(
+                            client_uuid=inbound_client.id, client=inbound_client
+                        )
+                        updated += 1
+                    except Exception as exception:
+                        logger.error(
+                            f"Error updating client {user.tg_id} in inbound {inbound.id}: {exception}"
+                        )
+
+            if updated:
+                logger.info(f"Client {user.tg_id} updated successfully in {updated} inbounds.")
+                return True
+
+            logger.critical(f"Client {user.tg_id} not found in any inbound for update.")
+            return False
         except Exception as exception:
             logger.error(f"Error updating client {user.tg_id}: {exception}")
             return False

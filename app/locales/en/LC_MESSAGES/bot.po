@@ -70,6 +70,10 @@ msgstr "YooKassa"
 msgid "payment:gateway:yoomoney"
 msgstr "YooMoney"
 
+#: app/bot/payment_gateways/cardlink.py:44
+msgid "payment:gateway:cardlink"
+msgstr "Card (Cardlink)"
+
 #: app/bot/routers/admin_tools/admin_tools_handler.py:23
 msgid "admin_tools:message:main"
 msgstr "🛠 <b>Admin tools:</b>"

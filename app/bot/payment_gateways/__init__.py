@@ -1,4 +1,5 @@
 from ._gateway import PaymentGateway
+from .cardlink import Cardlink
 from .cryptomus import Cryptomus
 from .gateway_factory import GatewayFactory
 from .heleket import Heleket

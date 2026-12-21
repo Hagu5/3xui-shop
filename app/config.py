@@ -40,6 +40,7 @@ DEFAULT_SHOP_PAYMENT_CRYPTOMUS_ENABLED = False
 DEFAULT_SHOP_PAYMENT_HELEKET_ENABLED = False
 DEFAULT_SHOP_PAYMENT_YOOKASSA_ENABLED = False
 DEFAULT_SHOP_PAYMENT_YOOMONEY_ENABLED = False
+DEFAULT_SHOP_PAYMENT_CARDLINK_ENABLED = False
 DEFAULT_DB_NAME = "bot_database"
 
 DEFAULT_REDIS_DB_NAME = "0"
@@ -66,8 +67,10 @@ class BotConfig:
     ADMINS: list[int]
     DEV_ID: int
     SUPPORT_ID: int
-    DOMAIN: str
+    DOMAIN: str | None
     PORT: int
+    POLLING: bool
+    DROP_WEBHOOK: bool
 
 
 @dataclass
@@ -90,6 +93,7 @@ class ShopConfig:
     PAYMENT_HELEKET_ENABLED: bool
     PAYMENT_YOOKASSA_ENABLED: bool
     PAYMENT_YOOMONEY_ENABLED: bool
+    PAYMENT_CARDLINK_ENABLED: bool
 
 
 @dataclass
@@ -99,6 +103,7 @@ class XUIConfig:
     TOKEN: str | None
     SUBSCRIPTION_PORT: int
     SUBSCRIPTION_PATH: str
+    PUBLIC_HOST: str | None
 
 
 @dataclass
@@ -121,6 +126,13 @@ class YooKassaConfig:
 class YooMoneyConfig:
     NOTIFICATION_SECRET: str | None
     WALLET_ID: str | None
+
+
+@dataclass
+class CardlinkConfig:
+    API_TOKEN: str | None
+    SHOP_ID: str | None
+    BASE_URL: str
 
 
 @dataclass
@@ -167,6 +179,7 @@ class Config:
     heleket: HeleketConfig
     yookassa: YooKassaConfig
     yoomoney: YooMoneyConfig
+    cardlink: CardlinkConfig
     database: DatabaseConfig
     redis: RedisConfig
     logging: LoggingConfig
@@ -241,12 +254,26 @@ def load_config() -> Config:
             )
             payment_yoomoney_enabled = False
 
+    payment_cardlink_enabled = env.bool(
+        "SHOP_PAYMENT_CARDLINK_ENABLED",
+        default=DEFAULT_SHOP_PAYMENT_CARDLINK_ENABLED,
+    )
+    if payment_cardlink_enabled:
+        cardlink_api_token = env.str("CARDLINK_API_TOKEN", default=None)
+        cardlink_shop_id = env.str("CARDLINK_SHOP_ID", default=None)
+        if not cardlink_api_token or not cardlink_shop_id:
+            logger.error(
+                "CARDLINK_API_TOKEN or CARDLINK_SHOP_ID is not set. Payment Cardlink is disabled."
+            )
+            payment_cardlink_enabled = False
+
     if (
         not payment_stars_enabled
         and not payment_cryptomus_enabled
         and not payment_heleket_enabled
         and not payment_yookassa_enabled
         and not payment_yoomoney_enabled
+        and not payment_cardlink_enabled
     ):
         logger.warning("No payment methods are enabled. Enabling Stars payment method.")
         payment_stars_enabled = True
@@ -268,14 +295,18 @@ def load_config() -> Config:
         )
         referrer_reward_enabled = False
 
+    bot_domain = env.str("BOT_DOMAIN", default=None)
+
     return Config(
         bot=BotConfig(
             TOKEN=env.str("BOT_TOKEN"),
             ADMINS=bot_admins,
             DEV_ID=env.int("BOT_DEV_ID"),
             SUPPORT_ID=env.int("BOT_SUPPORT_ID"),
-            DOMAIN=f"https://{env.str('BOT_DOMAIN')}",
+            DOMAIN=f"https://{bot_domain}" if bot_domain else None,
             PORT=env.int("BOT_PORT", default=DEFAULT_BOT_PORT),
+            POLLING=env.bool("BOT_POLLING", default=True),
+            DROP_WEBHOOK=env.bool("BOT_DROP_WEBHOOK", default=False),
         ),
         shop=ShopConfig(
             EMAIL=env.str("SHOP_EMAIL", default=DEFAULT_SHOP_EMAIL),
@@ -336,6 +367,7 @@ def load_config() -> Config:
             PAYMENT_HELEKET_ENABLED=payment_heleket_enabled,
             PAYMENT_YOOKASSA_ENABLED=payment_yookassa_enabled,
             PAYMENT_YOOMONEY_ENABLED=payment_yoomoney_enabled,
+            PAYMENT_CARDLINK_ENABLED=payment_cardlink_enabled,
         ),
         xui=XUIConfig(
             USERNAME=env.str("XUI_USERNAME"),
@@ -346,6 +378,7 @@ def load_config() -> Config:
                 "XUI_SUBSCRIPTION_PATH",
                 default=DEFAULT_SUBSCRIPTION_PATH,
             ),
+            PUBLIC_HOST=env.str("XUI_PUBLIC_HOST", default=None),
         ),
         cryptomus=CryptomusConfig(
             API_KEY=env.str("CRYPTOMUS_API_KEY", default=None),
@@ -362,6 +395,11 @@ def load_config() -> Config:
         yoomoney=YooMoneyConfig(
             NOTIFICATION_SECRET=env.str("YOOMONEY_NOTIFICATION_SECRET", default=None),
             WALLET_ID=env.str("YOOMONEY_WALLET_ID", default=None),
+        ),
+        cardlink=CardlinkConfig(
+            API_TOKEN=env.str("CARDLINK_API_TOKEN", default=None),
+            SHOP_ID=env.str("CARDLINK_SHOP_ID", default=None),
+            BASE_URL=env.str("CARDLINK_BASE_URL", default="https://cardlink.link/api/v1"),
         ),
         database=DatabaseConfig(
             HOST=env.str("DB_HOST", default=None),

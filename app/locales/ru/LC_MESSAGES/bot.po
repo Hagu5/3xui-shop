@@ -73,6 +73,10 @@ msgstr "ЮKassa"
 msgid "payment:gateway:yoomoney"
 msgstr "ЮMoney"
 
+#: app/bot/payment_gateways/cardlink.py:44
+msgid "payment:gateway:cardlink"
+msgstr "Карта (Cardlink)"
+
 #: app/bot/routers/admin_tools/admin_tools_handler.py:23
 msgid "admin_tools:message:main"
 msgstr "🛠 <b>Административные инструменты:</b>"

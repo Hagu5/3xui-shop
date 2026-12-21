@@ -25,6 +25,7 @@ from app.bot.utils.constants import (
     I18N_DOMAIN,
     TELEGRAM_WEBHOOK,
 )
+from app.bot.utils.navigation import NavSubscription
 from app.config import DEFAULT_BOT_HOST, DEFAULT_LOCALES_DIR, Config, load_config
 from app.db.database import Database
 
@@ -45,19 +46,32 @@ async def on_startup(
     db: Database,
     redis: Redis,
     i18n: I18n,
+    gateway_factory: GatewayFactory,
 ) -> None:
-    webhook_url = urljoin(config.bot.DOMAIN, TELEGRAM_WEBHOOK)
+    if not config.bot.POLLING:
+        webhook_url = urljoin(config.bot.DOMAIN, TELEGRAM_WEBHOOK)
 
-    if await bot.get_webhook_info() != webhook_url:
-        await bot.set_webhook(webhook_url)
+        if await bot.get_webhook_info() != webhook_url:
+            await bot.set_webhook(webhook_url)
 
-    current_webhook = await bot.get_webhook_info()
-    logging.info(f"Current webhook URL: {current_webhook.url}")
+        current_webhook = await bot.get_webhook_info()
+        logging.info(f"Current webhook URL: {current_webhook.url}")
+    else:
+        if config.bot.DROP_WEBHOOK:
+            await bot.delete_webhook(drop_pending_updates=False)
+        else:
+            logging.warning(
+                "BOT_DROP_WEBHOOK is disabled: existing webhook (if any) is kept. "
+                "Polling will not receive updates until the webhook is removed."
+            )
 
     await services.notification.notify_developer(BOT_STARTED_TAG)
     logging.info("Bot started.")
 
     tasks.transactions.start_scheduler(db.session)
+    if config.shop.PAYMENT_CARDLINK_ENABLED:
+        gateway = gateway_factory.get_gateway(NavSubscription.PAY_CARDLINK)
+        tasks.cardlink.start_scheduler(gateway)
     if config.shop.REFERRER_REWARD_ENABLED:
         tasks.referral.start_scheduler(
             session_factory=db.session, referral_service=services.referral
@@ -162,13 +176,19 @@ async def main() -> None:
     # Set up bot commands
     await commands.setup(bot)
 
-    # Set up webhook request handler
-    webhook_requests_handler = SimpleRequestHandler(dispatcher=dispatcher, bot=bot)
-    webhook_requests_handler.register(app, path=TELEGRAM_WEBHOOK)
+    if config.bot.POLLING:
+        if config.bot.DROP_WEBHOOK:
+            await bot.delete_webhook(drop_pending_updates=False)
+        logging.info("Starting bot in polling mode.")
+        await dispatcher.start_polling(bot)
+    else:
+        # Set up webhook request handler
+        webhook_requests_handler = SimpleRequestHandler(dispatcher=dispatcher, bot=bot)
+        webhook_requests_handler.register(app, path=TELEGRAM_WEBHOOK)
 
-    # Set up application and run
-    setup_application(app, dispatcher, bot=bot)
-    await _run_app(app, host=DEFAULT_BOT_HOST, port=config.bot.PORT)
+        # Set up application and run
+        setup_application(app, dispatcher, bot=bot)
+        await _run_app(app, host=DEFAULT_BOT_HOST, port=config.bot.PORT)
 
 
 if __name__ == "__main__":
