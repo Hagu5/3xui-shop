@@ -122,7 +122,7 @@ class Cardlink(PaymentGateway):
         }
         try:
             session = await self._get_session()
-            async with session.post("/bill/create", json=payload) as response:
+            async with session.post("bill/create", json=payload) as response:
                 body = await response.json()
                 if response.status != 200 or not body.get("success"):
                     logger.error(f"Cardlink bill creation failed: {response.status} {body}")
@@ -135,7 +135,7 @@ class Cardlink(PaymentGateway):
     async def _get_bill_status(self, bill_id: str) -> str | None:
         try:
             session = await self._get_session()
-            async with session.get("/bill/status", params={"id": bill_id}) as response:
+            async with session.get("bill/status", params={"id": bill_id}) as response:
                 body = await response.json()
                 if response.status != 200:
                     logger.error(f"Cardlink bill status failed: {response.status} {body}")
