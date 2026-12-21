@@ -775,6 +775,41 @@ msgstr "⚙️ Настройки"
 msgid "main_menu:button:cabinet"
 msgstr "🌐 Личный кабинет"
 
+msgid "main_menu:button:traffic"
+msgstr "📶 Купить трафик"
+
+msgid "traffic:message:main"
+msgstr ""
+"📶 Докупка трафика\n"
+"\n"
+"Выберите пакет — трафик добавится к вашему текущему лимиту и не сгорит "
+"при продлении подписки."
+
+msgid "traffic:message:choose_method"
+msgstr "📶 Пакет {gb} ГБ — выберите способ оплаты:"
+
+msgid "traffic:message:pay"
+msgstr ""
+"📶 Пакет {gb} ГБ\n"
+"К оплате: {price} {currency}\n"
+"\n"
+"Нажмите «Оплатить», завершите оплату — трафик зачислится автоматически."
+
+msgid "traffic:message:purchased"
+msgstr "✅ Куплено {gb} ГБ трафика. Лимит увеличен, приятного пользования!"
+
+msgid "traffic:message:unavailable"
+msgstr "Пакеты трафика временно недоступны. Попробуйте позже."
+
+msgid "traffic:button:package"
+msgstr "📶 {gb} ГБ — {price} ₽"
+
+msgid "traffic:button:pay_cardlink"
+msgstr "💳 Карта (Cardlink) — {price} ₽"
+
+msgid "traffic:button:pay_stars"
+msgstr "⭐ Telegram Stars — {price}"
+
 msgid "tariff:message:main"
 msgstr ""
 "📦 Тариф — до {devices} устройств\n"

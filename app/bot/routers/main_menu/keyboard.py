@@ -52,6 +52,12 @@ def main_menu_keyboard(
             callback_data=NavMain.TARIFF,
         ),
         InlineKeyboardButton(
+            text=_("main_menu:button:traffic"),
+            callback_data="traffic:main",
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(
             text=_("main_menu:button:settings"),
             callback_data=NavMain.SETTINGS,
         ),

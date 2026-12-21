@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 from app.bot.models import SubscriptionData
 from app.bot.utils.constants import Currency
+from app.bot.utils.navigation import NavSubscription
 
 
 class PaymentGateway(ABC):
@@ -77,6 +78,24 @@ class PaymentGateway(ABC):
                 payment_id=payment_id,
                 status=TransactionStatus.COMPLETED,
             )
+
+        if data.state == NavSubscription.TRAFFIC:
+            await self.services.vpn.add_traffic(user=user, gb=data.duration)
+            logger.info(f"Traffic +{data.duration} GB purchased by {user.tg_id}")
+            await self.bot.send_message(
+                user.tg_id,
+                _("traffic:message:purchased").format(gb=data.duration),
+            )
+            locale = user.language_code if user else DEFAULT_LANGUAGE
+            with self.i18n.use_locale(locale):
+                await redirect_to_main_menu(
+                    bot=self.bot,
+                    user=user,
+                    services=self.services,
+                    config=self.config,
+                    storage=self.storage,
+                )
+            return
 
         if self.config.shop.REFERRER_REWARD_ENABLED:
             await self.services.referral.add_referrers_rewards_on_payment(

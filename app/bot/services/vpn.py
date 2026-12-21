@@ -231,6 +231,10 @@ class VPNService:
 
             expiry_time = add_days_to_timestamp(timestamp=expiry_time_to_use, days=duration)
 
+            if total_gb <= 0:
+                # Preserve previously purchased traffic (RESET_TRAFFIC_ON_PAYMENT=false).
+                total_gb = int(existing.get("totalGB") or 0)
+
             client = {
                 "email": str(user.tg_id),
                 "subId": user.vpn_id,
@@ -253,6 +257,40 @@ class VPNService:
         if not await self.is_client_exists(user):
             return await self.create_client(user=user, devices=devices, duration=duration)
         return False
+
+    async def add_traffic(self, user: User, gb: int) -> bool:
+        """Add purchased traffic (GB) on top of the client's current limit."""
+        connection = await self.server_pool_service.get_connection(user)
+        if not connection:
+            return False
+        try:
+            entries = [
+                entry
+                for entry in await connection.v3.list_clients()
+                if entry.get("email") == str(user.tg_id)
+            ]
+            if not entries:
+                logger.critical(f"Client {user.tg_id} not found for traffic top-up.")
+                return False
+            current = max(int(entry.get("totalGB") or 0) for entry in entries)
+            new_total = current + gb * 1024**3
+            await connection.v3.update_client(
+                email=str(user.tg_id),
+                client={
+                    "email": str(user.tg_id),
+                    "subId": user.vpn_id,
+                    "totalGB": new_total,
+                    "expiryTime": int(entries[0].get("expiryTime") or 0),
+                    "limitIp": int(entries[0].get("limitIp") or 0),
+                    "enable": bool(entries[0].get("enable", True)),
+                    "comment": "safesurf",
+                },
+            )
+            logger.info(f"Added {gb} GB traffic to {user.tg_id}: total {new_total} bytes.")
+            return True
+        except Exception as exception:
+            logger.error(f"Failed to add traffic for {user.tg_id}: {exception}")
+            return False
 
     async def extend_subscription(self, user: User, devices: int, duration: int) -> bool:
         return await self.update_client(

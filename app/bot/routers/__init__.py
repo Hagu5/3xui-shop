@@ -13,6 +13,7 @@ from . import (
     referral,
     subscription,
     support,
+    traffic,
 )
 
 
@@ -26,6 +27,7 @@ def include(app: Application, dispatcher: Dispatcher) -> None:
         profile.handler.router,
         referral.handler.router,
         support.handler.router,
+        traffic.handler.router,
         download.handler.router,
         subscription.subscription_handler.router,
         subscription.payment_handler.router,

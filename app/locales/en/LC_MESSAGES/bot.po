@@ -766,6 +766,41 @@ msgstr "⚙️ Settings"
 msgid "main_menu:button:cabinet"
 msgstr "🌐 Account"
 
+msgid "main_menu:button:traffic"
+msgstr "📶 Buy traffic"
+
+msgid "traffic:message:main"
+msgstr ""
+"📶 Traffic top-up\n"
+"\n"
+"Choose a package — traffic is added to your current limit and persists "
+"through subscription renewals."
+
+msgid "traffic:message:choose_method"
+msgstr "📶 {gb} GB package — choose payment method:"
+
+msgid "traffic:message:pay"
+msgstr ""
+"📶 {gb} GB package\n"
+"Total: {price} {currency}\n"
+"\n"
+"Press «Pay», complete the payment — traffic is credited automatically."
+
+msgid "traffic:message:purchased"
+msgstr "✅ {gb} GB of traffic purchased. Your limit is increased, enjoy!"
+
+msgid "traffic:message:unavailable"
+msgstr "Traffic packages are temporarily unavailable. Try again later."
+
+msgid "traffic:button:package"
+msgstr "📶 {gb} GB — {price} RUB"
+
+msgid "traffic:button:pay_cardlink"
+msgstr "💳 Card (Cardlink) — {price} RUB"
+
+msgid "traffic:button:pay_stars"
+msgstr "⭐ Telegram Stars — {price}"
+
 msgid "tariff:message:main"
 msgstr ""
 "📦 Plan — up to {devices} devices\n"
