@@ -90,6 +90,9 @@ class ShopConfig:
     REFERRER_LEVEL_TWO_PERIOD: int
     REFERRER_LEVEL_ONE_RATE: int
     REFERRER_LEVEL_TWO_RATE: int
+    REFERRAL_FIRST_TOPUP_BONUS: int
+    REFERRAL_MIN_FIRST_TOPUP: int
+    REFERRAL_WITHDRAWAL_MIN: int
     BONUS_DEVICES_COUNT: int
     PAYMENT_STARS_ENABLED: bool
     PAYMENT_CRYPTOMUS_ENABLED: bool
@@ -360,10 +363,19 @@ def load_config() -> Config:
                 "SHOP_REFERRER_LEVEL_TWO_RATE",
                 default=DEFAULT_SHOP_REFERRER_LEVEL_TWO_RATE,
                 validate=Range(
-                    min=1,
+                    min=0,
                     max=100,
-                    error="SHOP_REFERRER_LEVEL_TWO_RATE must be between 1 and 100",
+                    error="SHOP_REFERRER_LEVEL_TWO_RATE must be between 0 and 100",
                 ),
+            ),
+            REFERRAL_FIRST_TOPUP_BONUS=env.int(
+                "SHOP_REFERRAL_FIRST_TOPUP_BONUS", default=100
+            ),
+            REFERRAL_MIN_FIRST_TOPUP=env.int(
+                "SHOP_REFERRAL_MIN_FIRST_TOPUP", default=100
+            ),
+            REFERRAL_WITHDRAWAL_MIN=env.int(
+                "SHOP_REFERRAL_WITHDRAWAL_MIN", default=500
             ),
             BONUS_DEVICES_COUNT=env.int(
                 "SHOP_BONUS_DEVICES_COUNT", default=DEFAULT_SHOP_BONUS_DEVICES_COUNT

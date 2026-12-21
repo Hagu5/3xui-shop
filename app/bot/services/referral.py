@@ -30,7 +30,85 @@ class ReferralService:
         self.vpn_service = vpn_service
         logger.info("Referral Service initialized")
 
-    async def is_referred_trial_available(self, user: User) -> bool:
+    async def grant_first_topup_bonus(
+        self, referred_tg_id: int, payment_amount: float, payment_id: str
+    ) -> bool:
+        """One-time bonus to the inviter when the referred user tops up
+        for the first time (Bedolaga REFERRAL_INVITER_BONUS)."""
+        bonus = self.config.shop.REFERRAL_FIRST_TOPUP_BONUS
+        minimum = self.config.shop.REFERRAL_MIN_FIRST_TOPUP
+        if bonus <= 0 or payment_amount < minimum:
+            return False
+
+        async with self.session_factory() as session:
+            referral = await Referral.get_referral_with_users(session, referred_tg_id)
+            if not referral:
+                return False
+            referrer_tg_id = referral.referrer_tg_id
+
+            already_granted = await ReferrerReward.get_rewards_by_suffix(
+                session=session, tg_id=referrer_tg_id, suffix=":inviter_first_topup"
+            )
+            if already_granted:
+                return False
+
+            reward = await ReferrerReward.create_referrer_reward(
+                session=session,
+                user_tg_id=referrer_tg_id,
+                reward_type=ReferrerRewardType.MONEY,
+                amount=Decimal(bonus),
+                payment_id=f"{payment_id}:inviter_first_topup",
+                reward_level=ReferrerRewardLevel.FIRST_LEVEL,
+            )
+            if reward:
+                logger.info(
+                    f"First top-up bonus {bonus} granted to {referrer_tg_id} "
+                    f"for referral {referred_tg_id}."
+                )
+                return True
+        return False
+
+    async def get_pending_money_sum(self, tg_id: int) -> Decimal:
+        async with self.session_factory() as session:
+            rewards = await ReferrerReward.get_pending_rewards(session, user_tg_id=tg_id)
+        return sum(
+            (reward.amount for reward in rewards if reward.reward_type == ReferrerRewardType.MONEY),
+            Decimal(0),
+        )
+
+    async def request_withdrawal(self, user: User) -> tuple[bool, str]:
+        from app.db.models import WithdrawalRequest
+
+        minimum = Decimal(self.config.shop.REFERRAL_WITHDRAWAL_MIN)
+        async with self.session_factory() as session:
+            pending_sum = await self.get_pending_money_sum(user.tg_id)
+            if pending_sum < minimum:
+                return False, f"below_minimum:{minimum}"
+            if await WithdrawalRequest.has_pending(session, user_tg_id=user.tg_id):
+                return False, "already_pending"
+            request = await WithdrawalRequest.create(
+                session=session, user_tg_id=user.tg_id, amount=pending_sum
+            )
+            return True, f"created:{request.id}:{pending_sum}"
+
+    async def approve_withdrawal(self, request_id: int, admin_tg_id: int) -> tuple[bool, str]:
+        from app.db.models import WithdrawalRequest
+
+        async with self.session_factory() as session:
+            request = await WithdrawalRequest.get_by_id(session=session, request_id=request_id)
+            if not request or request.status != "pending":
+                return False, "not_found"
+            rewards = await ReferrerReward.get_pending_rewards(session, user_tg_id=request.user_tg_id)
+            for reward in rewards:
+                if reward.reward_type == ReferrerRewardType.MONEY:
+                    await ReferrerReward.mark_reward_as_given(session=session, reward=reward)
+            await WithdrawalRequest.mark_as_paid(session=session, request_id=request_id)
+            logger.info(
+                f"Withdrawal request {request_id} for {request.user_tg_id} "
+                f"approved by admin {admin_tg_id}."
+            )
+            return True, f"paid:{request.user_tg_id}:{request.amount}"
+
         is_first_check_ok = (
             self.config.shop.REFERRED_TRIAL_ENABLED
             and not user.server_id

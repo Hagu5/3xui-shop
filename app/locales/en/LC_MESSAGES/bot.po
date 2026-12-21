@@ -801,6 +801,40 @@ msgstr "💳 Card (Cardlink) — {price} RUB"
 msgid "traffic:button:pay_stars"
 msgstr "⭐ Telegram Stars — {price}"
 
+msgid "referral:button:withdraw"
+msgstr "💰 Withdraw funds"
+
+msgid "referral:button:withdraw_done"
+msgstr "✅ Mark as paid"
+
+msgid "referral:message:withdraw_requested"
+msgstr ""
+"💰 Withdrawal request for {amount} RUB created.\n"
+"An administrator will contact you to transfer the funds."
+
+msgid "referral:message:withdraw_admin"
+msgstr ""
+"💰 Referral withdrawal request\n"
+"User: {user_id} {username}\n"
+"Amount: {amount} RUB\n"
+"Request #{request_id}\n"
+"Press «Mark as paid» after transferring."
+
+msgid "referral:message:withdraw_paid"
+msgstr "✅ Paid: {amount} RUB"
+
+msgid "referral:message:withdraw_paid_user"
+msgstr "✅ Your referral payout of {amount} RUB is complete. Thanks for being with us!"
+
+msgid "referral:popup:withdraw_below_minimum"
+msgstr "Minimum withdrawal amount is {minimum} RUB"
+
+msgid "referral:popup:withdraw_already_pending"
+msgstr "You already have an open withdrawal request."
+
+msgid "referral:popup:withdraw_not_found"
+msgstr "Request not found or already processed."
+
 msgid "tariff:message:main"
 msgstr ""
 "📦 Plan — up to {devices} devices\n"

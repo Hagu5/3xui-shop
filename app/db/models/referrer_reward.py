@@ -165,6 +165,31 @@ class ReferrerReward(Base):
         return query.scalar_one()
 
     @classmethod
+    async def get_rewards_by_suffix(
+        cls, session: AsyncSession, tg_id: int, suffix: str
+    ) -> list[Self]:
+        query = await session.execute(
+            select(ReferrerReward).where(
+                ReferrerReward.user_tg_id == tg_id,
+                ReferrerReward.payment_id.endswith(suffix),
+            )
+        )
+        return query.scalars().all()
+
+    @classmethod
+    async def get_pending_rewards_sum(
+        cls, session: AsyncSession, tg_id: int, reward_type: ReferrerRewardType
+    ) -> Decimal:
+        query = await session.execute(
+            select(func.coalesce(func.sum(ReferrerReward.amount), 0)).where(
+                ReferrerReward.user_tg_id == tg_id,
+                ReferrerReward.rewarded_at.is_(None),
+                ReferrerReward.reward_type == reward_type,
+            )
+        )
+        return query.scalar() or Decimal(0)
+
+    @classmethod
     async def mark_reward_as_given(cls, session: AsyncSession, reward: Self) -> Self | None:
         filters = [ReferrerReward.id == reward.id]
 

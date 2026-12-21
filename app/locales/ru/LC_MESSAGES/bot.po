@@ -810,6 +810,40 @@ msgstr "💳 Карта (Cardlink) — {price} ₽"
 msgid "traffic:button:pay_stars"
 msgstr "⭐ Telegram Stars — {price}"
 
+msgid "referral:button:withdraw"
+msgstr "💰 Вывод средств"
+
+msgid "referral:button:withdraw_done"
+msgstr "✅ Выплачено"
+
+msgid "referral:message:withdraw_requested"
+msgstr ""
+"💰 Заявка на вывод {amount} ₽ создана.\n"
+"Администратор свяжется с вами для перевода средств."
+
+msgid "referral:message:withdraw_admin"
+msgstr ""
+"💰 Заявка на вывод реферальных средств\n"
+"Пользователь: {user_id} {username}\n"
+"Сумма: {amount} ₽\n"
+"Заявка #{request_id}\n"
+"После перевода нажмите «Выплачено»."
+
+msgid "referral:message:withdraw_paid"
+msgstr "✅ Выплачено: {amount} ₽"
+
+msgid "referral:message:withdraw_paid_user"
+msgstr "✅ Выплата реферальных средств {amount} ₽ выполнена. Спасибо, что с нами!"
+
+msgid "referral:popup:withdraw_below_minimum"
+msgstr "Минимальная сумма вывода — {minimum} ₽"
+
+msgid "referral:popup:withdraw_already_pending"
+msgstr "У вас уже есть открытая заявка на вывод."
+
+msgid "referral:popup:withdraw_not_found"
+msgstr "Заявка не найдена или уже обработана."
+
 msgid "tariff:message:main"
 msgstr ""
 "📦 Тариф — до {devices} устройств\n"

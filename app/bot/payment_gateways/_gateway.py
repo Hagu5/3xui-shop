@@ -103,6 +103,12 @@ class PaymentGateway(ABC):
                 payment_amount=data.price,  # TODO: (!) add currency unified processing
                 payment_id=payment_id,
             )
+            if payment_id.startswith("cardlink:") and data.state != NavSubscription.TRAFFIC:
+                await self.services.referral.grant_first_topup_bonus(
+                    referred_tg_id=data.user_id,
+                    payment_amount=data.price,
+                    payment_id=payment_id,
+                )
 
         await self.services.notification.notify_developer(
             text=EVENT_PAYMENT_SUCCEEDED_TAG

@@ -1,11 +1,13 @@
 import logging
+from decimal import Decimal
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.i18n import gettext as _
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters import IsAdmin
 from app.bot.models import ServicesContainer
 from app.bot.utils.constants import (
     MAIN_MESSAGE_ID_KEY,
@@ -113,6 +115,10 @@ async def callback_referral(
 
     await state.update_data({PREVIOUS_CALLBACK_KEY: NavReferral.MAIN})
 
+    pending_sum = Decimal(0)
+    if config.shop.REFERRER_REWARD_ENABLED and config.shop.REFERRER_REWARD_TYPE == ReferrerRewardType.MONEY.value:
+        pending_sum = await ReferrerReward.get_pending_rewards_sum(session, tg_id=user.tg_id)
+
     await callback.message.edit_text(
         text=await generate_referral_summary_text(
             session=session,
@@ -120,7 +126,72 @@ async def callback_referral(
             config=config,
             bot_username=bot_username,
         ),
-        reply_markup=referral_keyboard(),
+        reply_markup=referral_keyboard(
+            can_withdraw=pending_sum >= Decimal(config.shop.REFERRAL_WITHDRAWAL_MIN)
+        ),
+    )
+
+
+@router.callback_query(F.data == NavReferral.WITHDRAW)
+async def callback_withdraw(
+    callback: CallbackQuery,
+    user: User,
+    state: FSMContext,
+    services: ServicesContainer,
+    config: Config,
+) -> None:
+    logger.info(f"User {user.tg_id} requested referral withdrawal.")
+    ok, result = await services.referral.request_withdrawal(user)
+    if not ok:
+        reason = result.split(":")[0]
+        await services.notification.show_popup(
+            callback=callback,
+            text=_("referral:popup:withdraw_" + reason),
+        )
+        return
+
+    _tag, request_id, amount = result.split(":")
+    await callback.message.edit_text(text=_("referral:message:withdraw_requested").format(amount=amount))
+    await services.notification.notify_developer(
+        text=_("referral:message:withdraw_admin").format(
+            user_id=user.tg_id,
+            username=f"@{user.username}" if user.username else "-",
+            amount=amount,
+            request_id=request_id,
+        ),
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text=_("referral:button:withdraw_done"),
+                        callback_data=f"withdraw:done:{request_id}",
+                    )
+                ]
+            ]
+        ),
+    )
+
+
+@router.callback_query(F.data.regexp(r"^withdraw:done:\d+$"), IsAdmin())
+async def callback_withdraw_done(
+    callback: CallbackQuery,
+    user: User,
+    services: ServicesContainer,
+) -> None:
+    request_id = int(callback.data.split(":")[2])
+    ok, result = await services.referral.approve_withdrawal(
+        request_id=request_id, admin_tg_id=user.tg_id
+    )
+    if not ok:
+        await services.notification.show_popup(callback=callback, text=_("referral:popup:withdraw_not_found"))
+        return
+    _tag, payee_tg_id, amount = result.split(":")
+    await callback.message.edit_text(
+        text=callback.message.text + "\n\n" + _("referral:message:withdraw_paid").format(amount=amount)
+    )
+    await callback.bot.send_message(
+        int(payee_tg_id),
+        _("referral:message:withdraw_paid_user").format(amount=amount),
     )
 
 

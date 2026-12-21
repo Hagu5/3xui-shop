@@ -18,6 +18,7 @@ class NavProfile(str, Enum):
 class NavReferral(str, Enum):
     MAIN = "referral"
     GET_REFERRED_TRIAL = "get_referral_trial"
+    WITHDRAW = "referral_withdraw"
 
 
 class NavSupport(str, Enum):
