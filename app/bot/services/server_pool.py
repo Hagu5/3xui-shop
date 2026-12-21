@@ -54,6 +54,8 @@ class ServerPoolService:
 
     @staticmethod
     def _setup_token_auth(api: AsyncApi) -> None:
+        from py3xui import Inbound
+
         token = api.client.token
         for sub_api in (api.client, api.inbound, api.database):
             sub_api.session = "api-token"
@@ -66,6 +68,24 @@ class ServerPoolService:
                 return await _original(method, url, headers, **kwargs)
 
             sub_api._request_with_retry = _with_bearer
+
+        # 3X-UI v3 may return inbounds with streamSettings=null (e.g. Shadowsocks),
+        # which py3xui's strict model rejects. Parse leniently.
+        inbound_api = api.inbound
+
+        async def get_list_lenient() -> list[Inbound]:
+            response = await inbound_api._get(
+                inbound_api._url("panel/api/inbounds/list"),
+                {"Accept": "application/json"},
+            )
+            inbounds = []
+            for item in response.json().get("obj") or []:
+                if item.get("streamSettings") is None:
+                    item["streamSettings"] = "{}"
+                inbounds.append(Inbound.model_validate(item))
+            return inbounds
+
+        inbound_api.get_list = get_list_lenient
 
     def _remove_server(self, server: Server) -> None:
         if server.id in self._servers:
