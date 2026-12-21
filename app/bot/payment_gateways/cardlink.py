@@ -58,8 +58,11 @@ class Cardlink(PaymentGateway):
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
+            base_url = self.config.cardlink.BASE_URL
+            if not base_url.endswith("/"):
+                base_url += "/"
             self._http = aiohttp.ClientSession(
-                base_url=self.config.cardlink.BASE_URL,
+                base_url=base_url,
                 headers={
                     "Authorization": f"Bearer {self.config.cardlink.API_TOKEN}",
                     "Accept": "application/json",
