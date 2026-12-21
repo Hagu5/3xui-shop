@@ -81,7 +81,7 @@ class ServerPoolService:
             inbounds = []
             for item in response.json().get("obj") or []:
                 if item.get("streamSettings") is None:
-                    item["streamSettings"] = "{}"
+                    item["streamSettings"] = {"network": "tcp", "security": "none"}
                 inbounds.append(Inbound.model_validate(item))
             return inbounds
 
