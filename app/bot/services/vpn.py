@@ -155,7 +155,7 @@ class VPNService:
             "limitIp": devices,
             "subId": user.vpn_id,
             "totalGB": total_gb,
-            "comment": "3xui-shop",
+            "comment": "safesurf",
         }
 
         try:
@@ -224,7 +224,7 @@ class VPNService:
                 "limitIp": devices,
                 "enable": enable,
                 "flow": flow,
-                "comment": "3xui-shop",
+                "comment": "safesurf",
             }
 
             await connection.v3.update_client(email=str(user.tg_id), client=client)
