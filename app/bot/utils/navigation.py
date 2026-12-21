@@ -6,6 +6,8 @@ class NavMain(str, Enum):
     MAIN_MENU = "main_menu"
     CLOSE_NOTIFICATION = "close_notification"
     REDIRECT_TO_DOWNLOAD = "redirect_to_download"
+    TARIFF = "main_menu:tariff"
+    SETTINGS = "main_menu:settings"
 
 
 class NavProfile(str, Enum):

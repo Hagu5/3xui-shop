@@ -6,6 +6,7 @@ from app.bot.utils.constants import CONNECTION_WEBHOOK
 from . import (
     admin_tools,
     download,
+    info,
     main_menu,
     misc,
     profile,
@@ -21,6 +22,7 @@ def include(app: Application, dispatcher: Dispatcher) -> None:
         misc.error_handler.router,
         misc.notification_handler.router,
         main_menu.handler.router,
+        info.handler.router,
         profile.handler.router,
         referral.handler.router,
         support.handler.router,

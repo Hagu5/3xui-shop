@@ -95,6 +95,19 @@ class VPNService:
             else:
                 traffic_remaining = traffic_total - traffic_used
 
+            devices_online = 0
+            last_online = 0
+            try:
+                for inbound in await connection.v3.list_inbounds():
+                    for stat in inbound.get("clientStats") or []:
+                        if stat.get("email") == str(user.tg_id):
+                            seen = int(stat.get("lastOnline") or 0)
+                            if seen > 0:
+                                devices_online += 1
+                                last_online = max(last_online, seen)
+            except Exception as exception:
+                logger.debug(f"Failed to fetch device activity for {user.tg_id}: {exception}")
+
             client_data = ClientData(
                 max_devices=max_devices,
                 traffic_total=traffic_total,
@@ -103,6 +116,8 @@ class VPNService:
                 traffic_up=traffic_up,
                 traffic_down=traffic_down,
                 expiry_time=expiry_time,
+                devices_online=devices_online,
+                last_online=last_online,
             )
             logger.debug(f"Successfully retrieved client data for {user.tg_id}: {client_data}.")
             return client_data

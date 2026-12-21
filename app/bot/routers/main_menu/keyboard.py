@@ -1,9 +1,11 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.i18n import gettext as _
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.bot.utils.navigation import (
     NavAdminTools,
+    NavDownload,
+    NavMain,
     NavProfile,
     NavReferral,
     NavSubscription,
@@ -16,6 +18,7 @@ def main_menu_keyboard(
     is_referral_available: bool = False,
     is_trial_available: bool = False,
     is_referred_trial_available: bool = False,
+    cabinet_url: str | None = None,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
@@ -35,30 +38,53 @@ def main_menu_keyboard(
 
     builder.row(
         InlineKeyboardButton(
-            text=_("main_menu:button:profile"),
-            callback_data=NavProfile.MAIN,
+            text=_("main_menu:button:connect"),
+            callback_data=NavDownload.MAIN,
         ),
         InlineKeyboardButton(
-            text=_("main_menu:button:subscription"),
+            text=_("main_menu:button:extend"),
             callback_data=NavSubscription.MAIN,
         ),
     )
     builder.row(
-        *(
-            [
-                InlineKeyboardButton(
-                    text=_("main_menu:button:referral"),
-                    callback_data=NavReferral.MAIN,
-                )
-            ]
-            if is_referral_available
-            else []
+        InlineKeyboardButton(
+            text=_("main_menu:button:tariff"),
+            callback_data=NavMain.TARIFF,
         ),
+        InlineKeyboardButton(
+            text=_("main_menu:button:settings"),
+            callback_data=NavMain.SETTINGS,
+        ),
+    )
+
+    if cabinet_url:
+        builder.row(
+            InlineKeyboardButton(
+                text=_("main_menu:button:cabinet"),
+                web_app=WebAppInfo(url=cabinet_url),
+            )
+        )
+
+    row = [
+        InlineKeyboardButton(
+            text=_("main_menu:button:profile"),
+            callback_data=NavProfile.MAIN,
+        )
+    ]
+    if is_referral_available:
+        row.append(
+            InlineKeyboardButton(
+                text=_("main_menu:button:referral"),
+                callback_data=NavReferral.MAIN,
+            )
+        )
+    row.append(
         InlineKeyboardButton(
             text=_("main_menu:button:support"),
             callback_data=NavSupport.MAIN,
-        ),
+        )
     )
+    builder.row(*row)
 
     if is_admin:
         builder.row(

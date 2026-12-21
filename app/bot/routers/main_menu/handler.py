@@ -22,6 +22,29 @@ logger = logging.getLogger(__name__)
 router = Router(name=__name__)
 
 
+async def prepare_main_menu_text(user: User, services: ServicesContainer) -> str:
+    client_data = None
+    if user.server_id:
+        client_data = await services.vpn.get_client_data(user)
+
+    if not client_data:
+        return _("main_menu:message:cabinet_no_subscription").format(name=user.first_name)
+
+    connection = await services.vpn.server_pool_service.get_connection(user)
+    server_name = connection.server.name if connection else "-"
+
+    return _("main_menu:message:cabinet").format(
+        name=user.first_name,
+        expiry=client_data.expiry_time,
+        traffic_used=client_data.traffic_used,
+        traffic_total=client_data.traffic_total,
+        devices_online=client_data.devices_online,
+        max_devices=client_data.max_devices,
+        server=server_name,
+        activity=client_data.last_online_human,
+    )
+
+
 async def process_invite_attribution(session: AsyncSession, user: User, invite_hash: str) -> bool:
     logger.info(f"Checking invite {invite_hash} for user {user.tg_id}")
     try:
@@ -100,12 +123,13 @@ async def command_main_menu(
 
     is_admin = await IsAdmin()(user_id=user.tg_id)
     main_menu = await message.answer(
-        text=_("main_menu:message:main").format(name=user.first_name),
+        text=await prepare_main_menu_text(user=user, services=services),
         reply_markup=main_menu_keyboard(
             is_admin,
             is_referral_available=config.shop.REFERRER_REWARD_ENABLED,
             is_trial_available=await services.subscription.is_trial_available(user),
             is_referred_trial_available=await services.referral.is_referred_trial_available(user),
+            cabinet_url=config.bot.CABINET_URL,
         ),
     )
     await state.update_data({MAIN_MESSAGE_ID_KEY: main_menu.message_id})
@@ -124,12 +148,13 @@ async def callback_main_menu(
     await state.update_data({MAIN_MESSAGE_ID_KEY: callback.message.message_id})
     is_admin = await IsAdmin()(user_id=user.tg_id)
     await callback.message.edit_text(
-        text=_("main_menu:message:main").format(name=user.first_name),
+        text=await prepare_main_menu_text(user=user, services=services),
         reply_markup=main_menu_keyboard(
             is_admin,
             is_referral_available=config.shop.REFERRER_REWARD_ENABLED,
             is_trial_available=await services.subscription.is_trial_available(user),
             is_referred_trial_available=await services.referral.is_referred_trial_available(user),
+            cabinet_url=config.bot.CABINET_URL,
         ),
     )
 
@@ -155,7 +180,7 @@ async def redirect_to_main_menu(
 
     try:
         await bot.edit_message_text(
-            text=_("main_menu:message:main").format(name=user.first_name),
+            text=await prepare_main_menu_text(user=user, services=services),
             chat_id=user.tg_id,
             message_id=main_message_id,
             reply_markup=main_menu_keyboard(
@@ -165,6 +190,7 @@ async def redirect_to_main_menu(
                 is_referred_trial_available=await services.referral.is_referred_trial_available(
                     user
                 ),
+                cabinet_url=config.bot.CABINET_URL,
             ),
         )
     except Exception as exception:

@@ -734,6 +734,62 @@ msgstr ""
 "✅ GUARANTEE AND TRIAL PERIOD\n"
 "👥 REFERRAL SYSTEM\n"
 
+msgid "main_menu:message:cabinet"
+msgstr ""
+"👤 {name}\n"
+"\n"
+"⏳ Remaining: {expiry}\n"
+"📊 Traffic: {traffic_used} / {traffic_total}\n"
+"📱 Devices: {devices_online} / {max_devices}\n"
+"🖥 Server: {server}\n"
+"🟢 Activity: {activity}\n"
+
+msgid "main_menu:message:cabinet_no_subscription"
+msgstr ""
+"👋 {name}, welcome to SafeSurf!\n"
+"\n"
+"You have no active subscription yet. Get a trial period or choose a plan "
+"— it takes a couple of minutes to set up."
+
+msgid "main_menu:button:connect"
+msgstr "🚀 Connect"
+
+msgid "main_menu:button:extend"
+msgstr "💳 Extend subscription"
+
+msgid "main_menu:button:tariff"
+msgstr "📦 Plan"
+
+msgid "main_menu:button:settings"
+msgstr "⚙️ Settings"
+
+msgid "main_menu:button:cabinet"
+msgstr "🌐 Account"
+
+msgid "tariff:message:main"
+msgstr ""
+"📦 Plan — up to {devices} devices\n"
+"\n"
+"{prices}\n"
+"\n"
+"Pay by card (Cardlink) or Telegram Stars.\n"
+"3-day money-back guarantee."
+
+msgid "tariff:button:buy"
+msgstr "⭐ Choose plan"
+
+msgid "tariff:button:support"
+msgstr "🆘 Support"
+
+msgid "tariff:button:back"
+msgstr "⬅️ Back"
+
+msgid "settings:message:main"
+msgstr ""
+"⚙️ Settings\n"
+"\n"
+"{name}, open your account or contact support here."
+
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"
 msgstr "🎁 Claim gift"

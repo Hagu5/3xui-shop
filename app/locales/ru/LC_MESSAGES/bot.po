@@ -743,6 +743,62 @@ msgstr ""
 "✅ ГАРАНТИЯ И ПРОБНЫЙ ПЕРИОД\n"
 "👥 РЕФЕРАЛЬНАЯ СИСТЕМА\n"
 
+msgid "main_menu:message:cabinet"
+msgstr ""
+"👤 {name}\n"
+"\n"
+"⏳ Осталось: {expiry}\n"
+"📊 Трафик: {traffic_used} / {traffic_total}\n"
+"📱 Устройства: {devices_online} / {max_devices}\n"
+"🖥 Сервер: {server}\n"
+"🟢 Активность: {activity}\n"
+
+msgid "main_menu:message:cabinet_no_subscription"
+msgstr ""
+"👋 {name}, добро пожаловать в SafeSurf!\n"
+"\n"
+"У вас пока нет активной подписки. Оформите пробный период или выберите "
+"тариф — подключение займёт пару минут."
+
+msgid "main_menu:button:connect"
+msgstr "🚀 Подключиться"
+
+msgid "main_menu:button:extend"
+msgstr "💳 Продлить подписку"
+
+msgid "main_menu:button:tariff"
+msgstr "📦 Тариф"
+
+msgid "main_menu:button:settings"
+msgstr "⚙️ Настройки"
+
+msgid "main_menu:button:cabinet"
+msgstr "🌐 Личный кабинет"
+
+msgid "tariff:message:main"
+msgstr ""
+"📦 Тариф — до {devices} устройств\n"
+"\n"
+"{prices}\n"
+"\n"
+"Оплата картой (Cardlink) или Telegram Stars.\n"
+"Возврат средств в течение 3 дней."
+
+msgid "tariff:button:buy"
+msgstr "⭐ Выбрать тариф"
+
+msgid "tariff:button:support"
+msgstr "🆘 Поддержка"
+
+msgid "tariff:button:back"
+msgstr "⬅️ Назад"
+
+msgid "settings:message:main"
+msgstr ""
+"⚙️ Настройки\n"
+"\n"
+"{name}, здесь можно открыть личный кабинет или обратиться в поддержку."
+
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"
 msgstr "🎁 ПОЛУЧИТЬ ПОДАРОК"
