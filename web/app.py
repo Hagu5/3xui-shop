@@ -90,6 +90,7 @@ PAGE = Template("""<!DOCTYPE html>
     <div class="row"><span class="k">Пользователь</span><span>$name</span></div>
     <div class="row"><span class="k">Статус</span><span class="badge $status_class">$status</span></div>
     $expiry_row
+    $days_row
     $traffic_row
   </div>
 
@@ -365,7 +366,7 @@ def render_cabinet_html(
 
     if unlimited:
         expiry_row = '<div class="row"><span class="k">Оплачено до</span><span>бессрочно</span></div>'
-        days_left_html = ""
+        days_row = ""
         progress = 100
     else:
         expiry = time.strftime("%d.%m.%Y", time.localtime(expiry_ms / 1000))
@@ -375,7 +376,7 @@ def render_cabinet_html(
         expiry_row = (
             f'<div class="row"><span class="k">Оплачено до</span><span>{expiry}</span></div>'
         )
-        days_left_html = (
+        days_row = (
             f'<div class="days">Осталось дней: {days_left}</div>'
             f'<div class="bar"><div style="width:{progress}%"></div></div>'
         )
@@ -401,6 +402,7 @@ def render_cabinet_html(
         status=status,
         status_class=status_class,
         expiry_row=expiry_row,
+        days_row=days_row,
         traffic_row=traffic_row,
         subscription_block=subscription_block,
         extend_url=f"https://t.me/{bot_username}",
