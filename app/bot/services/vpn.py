@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from .server_pool import ServerPoolService
+    from .server_pool import Connection, ServerPoolService
 
 import logging
 
-from py3xui import Client, Inbound
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.bot.models import ClientData
-from app.bot.utils.network import extract_base_url
 from app.bot.utils.time import (
     add_days_to_timestamp,
     days_to_timestamp,
@@ -35,78 +33,75 @@ class VPNService:
         self.server_pool_service = server_pool_service
         logger.info("VPN Service initialized.")
 
-    async def is_client_exists(self, user: User) -> Client | None:
+    async def _get_client_entries(self, user: User) -> tuple[Connection | None, list[dict[str, Any]]]:
         connection = await self.server_pool_service.get_connection(user)
-
         if not connection:
-            return None
-
-        client = await connection.api.client.get_by_email(str(user.tg_id))
-
-        if client:
-            logger.debug(f"Client {user.tg_id} exists on server {connection.server.name}.")
-        else:
-            logger.critical(f"Client {user.tg_id} not found on server {connection.server.name}.")
-
-        return client
-
-    async def get_limit_ip(self, user: User, client: Client) -> int | None:
-        connection = await self.server_pool_service.get_connection(user)
-
-        if not connection:
-            return None
-
+            return None, []
         try:
-            inbounds: list[Inbound] = await connection.api.inbound.get_list()
+            entries = [
+                entry
+                for entry in await connection.v3.list_clients()
+                if entry.get("email") == str(user.tg_id)
+            ]
         except Exception as exception:
-            logger.error(f"Failed to fetch inbounds: {exception}")
+            logger.error(f"Failed to fetch clients for {user.tg_id}: {exception}")
+            return connection, []
+        return connection, entries
+
+    async def is_client_exists(self, user: User) -> dict[str, Any] | None:
+        connection, entries = await self._get_client_entries(user)
+
+        if not connection:
             return None
 
-        for inbound in inbounds:
-            for inbound_client in inbound.settings.clients:
-                if inbound_client.email == client.email:
-                    logger.debug(f"Client {client.email} limit ip: {inbound_client.limit_ip}")
-                    return inbound_client.limit_ip
+        if entries:
+            logger.debug(f"Client {user.tg_id} exists on server {connection.server.name}.")
+            return entries[0]
 
-        logger.critical(f"Client {client.email} not found in inbounds.")
+        logger.critical(f"Client {user.tg_id} not found on server {connection.server.name}.")
         return None
+
+    async def get_limit_ip(self, user: User, client: dict[str, Any]) -> int:
+        return int(client.get("limitIp") or 0)
 
     async def get_client_data(self, user: User) -> ClientData | None:
         logger.debug(f"Starting to retrieve client data for {user.tg_id}.")
 
-        connection = await self.server_pool_service.get_connection(user)
+        connection, entries = await self._get_client_entries(user)
 
-        if not connection:
+        if not connection or not entries:
+            logger.critical(f"Client {user.tg_id} not found on server {connection.server.name if connection else '-'}.")
             return None
 
         try:
-            client = await connection.api.client.get_by_email(str(user.tg_id))
-
-            if not client:
-                logger.critical(
-                    f"Client {user.tg_id} not found on server {connection.server.name}."
-                )
-                return None
-
+            client = entries[0]
             limit_ip = await self.get_limit_ip(user=user, client=client)
             max_devices = -1 if limit_ip == 0 else limit_ip
-            traffic_total = client.total
-            expiry_time = -1 if client.expiry_time == 0 else client.expiry_time
+            traffic_total = int(client.get("totalGB") or 0)
+            expiry_time = -1 if client.get("expiryTime", 0) == 0 else int(client["expiryTime"])
+
+            traffic_used = 0
+            traffic_up = 0
+            traffic_down = 0
+            for entry in entries:
+                traffic = entry.get("traffic") or {}
+                traffic_up += int(traffic.get("up") or 0)
+                traffic_down += int(traffic.get("down") or 0)
+            traffic_used = traffic_up + traffic_down
 
             if traffic_total <= 0:
                 traffic_remaining = -1
                 traffic_total = -1
             else:
-                traffic_remaining = client.total - (client.up + client.down)
+                traffic_remaining = traffic_total - traffic_used
 
-            traffic_used = client.up + client.down
             client_data = ClientData(
                 max_devices=max_devices,
                 traffic_total=traffic_total,
                 traffic_remaining=traffic_remaining,
                 traffic_used=traffic_used,
-                traffic_up=client.up,
-                traffic_down=client.down,
+                traffic_up=traffic_up,
+                traffic_down=traffic_down,
                 expiry_time=expiry_time,
             )
             logger.debug(f"Successfully retrieved client data for {user.tg_id}: {client_data}.")
@@ -122,6 +117,8 @@ class VPNService:
         if not user.server_id:
             logger.debug(f"Server ID for user {user.tg_id} not found.")
             return None
+
+        from app.bot.utils.network import extract_base_url
 
         subscription = extract_base_url(
             url=self.config.xui.PUBLIC_HOST or user.server.host,
@@ -140,7 +137,6 @@ class VPNService:
         enable: bool = True,
         flow: str = "xtls-rprx-vision",
         total_gb: int = 0,
-        inbound_id: int = 1,
     ) -> bool:
         logger.info(f"Creating new client {user.tg_id} | {devices} devices {duration} days.")
 
@@ -150,47 +146,38 @@ class VPNService:
         if not connection:
             return False
 
-        new_client = Client(
-            email=str(user.tg_id),
-            enable=enable,
-            id=user.vpn_id,
-            expiry_time=days_to_timestamp(duration),
-            flow=flow,
-            limit_ip=devices,
-            sub_id=user.vpn_id,
-            total_gb=total_gb,
-        )
+        client = {
+            "email": str(user.tg_id),
+            "id": user.vpn_id,
+            "enable": enable,
+            "expiryTime": days_to_timestamp(duration),
+            "flow": flow,
+            "limitIp": devices,
+            "subId": user.vpn_id,
+            "totalGB": total_gb,
+            "comment": "3xui-shop",
+        }
 
         try:
-            inbounds: list[Inbound] = await connection.api.inbound.get_list()
+            inbound_ids = [inbound["id"] for inbound in await connection.v3.list_inbounds()]
         except Exception as exception:
             logger.error(f"Error fetching inbounds for {user.tg_id}: {exception}")
             return False
 
-        added = 0
-        for inbound in inbounds:
-            existing = [
-                client
-                for client in (inbound.settings.clients or [])
-                if getattr(client, "email", None) == str(user.tg_id)
-            ]
-            if existing:
-                continue
-            try:
-                await connection.api.client.add(inbound_id=inbound.id, clients=[new_client])
-                added += 1
-            except Exception as exception:
-                logger.error(
-                    f"Error adding client {user.tg_id} to inbound {inbound.id} "
-                    f"({inbound.remark}): {exception}"
-                )
+        if not inbound_ids:
+            logger.critical(f"No inbounds found on server {connection.server.name}.")
+            return False
 
-        if added:
-            logger.info(f"Successfully created client for {user.tg_id} in {added} inbounds.")
+        try:
+            await connection.v3.add_client(inbound_ids=inbound_ids, client=client)
+            logger.info(
+                f"Successfully created client for {user.tg_id} "
+                f"in {len(inbound_ids)} inbounds."
+            )
             return True
-
-        logger.critical(f"Client {user.tg_id} was not added to any inbound.")
-        return False
+        except Exception as exception:
+            logger.error(f"Error creating client for {user.tg_id}: {exception}")
+            return False
 
     async def update_client(
         self,
@@ -210,59 +197,39 @@ class VPNService:
             return False
 
         try:
-            client = await connection.api.client.get_by_email(str(user.tg_id))
+            existing = await self.is_client_exists(user)
 
-            if client is None:
+            if existing is None:
                 logger.critical(f"Client {user.tg_id} not found for update.")
                 return False
 
             if not replace_devices:
-                current_device_limit = await self.get_limit_ip(user=user, client=client)
+                current_device_limit = await self.get_limit_ip(user=user, client=existing)
                 devices = current_device_limit + devices
 
             current_time = get_current_timestamp()
 
             if not replace_duration:
-                expiry_time_to_use = max(client.expiry_time, current_time)
+                expiry_time_to_use = max(int(existing.get("expiryTime") or 0), current_time)
             else:
                 expiry_time_to_use = current_time
 
             expiry_time = add_days_to_timestamp(timestamp=expiry_time_to_use, days=duration)
 
-            try:
-                inbounds: list[Inbound] = await connection.api.inbound.get_list()
-            except Exception as exception:
-                logger.error(f"Error fetching inbounds for {user.tg_id}: {exception}")
-                return False
+            client = {
+                "email": str(user.tg_id),
+                "subId": user.vpn_id,
+                "totalGB": total_gb,
+                "expiryTime": expiry_time,
+                "limitIp": devices,
+                "enable": enable,
+                "flow": flow,
+                "comment": "3xui-shop",
+            }
 
-            updated = 0
-            for inbound in inbounds:
-                for inbound_client in (inbound.settings.clients or []):
-                    if getattr(inbound_client, "email", None) != str(user.tg_id):
-                        continue
-                    inbound_client.enable = enable
-                    inbound_client.id = user.vpn_id
-                    inbound_client.expiry_time = expiry_time
-                    inbound_client.flow = flow
-                    inbound_client.limit_ip = devices
-                    inbound_client.sub_id = user.vpn_id
-                    inbound_client.total_gb = total_gb
-                    try:
-                        await connection.api.client.update(
-                            client_uuid=inbound_client.id, client=inbound_client
-                        )
-                        updated += 1
-                    except Exception as exception:
-                        logger.error(
-                            f"Error updating client {user.tg_id} in inbound {inbound.id}: {exception}"
-                        )
-
-            if updated:
-                logger.info(f"Client {user.tg_id} updated successfully in {updated} inbounds.")
-                return True
-
-            logger.critical(f"Client {user.tg_id} not found in any inbound for update.")
-            return False
+            await connection.v3.update_client(email=str(user.tg_id), client=client)
+            logger.info(f"Client {user.tg_id} updated successfully.")
+            return True
         except Exception as exception:
             logger.error(f"Error updating client {user.tg_id}: {exception}")
             return False
@@ -306,8 +273,6 @@ class VPNService:
         return False
 
     async def activate_promocode(self, user: User, promocode: Promocode) -> bool:
-        # TODO: consider moving to some 'promocode module services' with usage of vpn-service methods.
-
         async with self.session() as session:
             activated = await Promocode.set_activated(
                 session=session,

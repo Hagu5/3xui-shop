@@ -1,9 +1,9 @@
 import logging
 from dataclasses import dataclass
 
-from py3xui import AsyncApi
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.bot.utils.xui_v3 import XuiV3Client
 from app.config import Config
 from app.db.models import Server, User
 
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Connection:
     server: Server
-    api: AsyncApi
+    v3: XuiV3Client
 
 
 class ServerPoolService:
@@ -23,26 +23,18 @@ class ServerPoolService:
         self._servers: dict[int, Connection] = {}
         logger.info("Server Pool Service initialized.")
 
+    def _build_v3_client(self, server: Server) -> XuiV3Client:
+        if not self.config.xui.TOKEN:
+            raise ValueError("XUI_TOKEN is required for 3X-UI v3 API auth.")
+        return XuiV3Client(host=server.host, token=self.config.xui.TOKEN)
+
     async def _add_server(self, server: Server) -> None:
         if server.id not in self._servers:
-            api = AsyncApi(
-                host=server.host,
-                username=self.config.xui.USERNAME,
-                password=self.config.xui.PASSWORD,
-                token=self.config.xui.TOKEN,
-                use_tls_verify=False,  # Panel is reached via 127.0.0.1; its cert is issued for the server IP.
-                logger=logging.getLogger(f"xui_{server.name}"),
-            )
             try:
-                if self.config.xui.TOKEN:
-                    # 3X-UI v3 authorizes API calls with "Authorization: Bearer <api token>".
-                    # py3xui only supports cookie login, so we inject the header and skip /login.
-                    self._setup_token_auth(api)
-                    await api.inbound.get_list()
-                else:
-                    await api.login()
+                v3 = self._build_v3_client(server)
+                await v3.list_inbounds()
                 server.online = True
-                server_conn = Connection(server=server, api=api)
+                server_conn = Connection(server=server, v3=v3)
                 self._servers[server.id] = server_conn
                 logger.info(f"Server {server.name} ({server.host}) added to pool successfully.")
             except Exception as exception:
@@ -51,41 +43,6 @@ class ServerPoolService:
 
             async with self.session() as session:
                 await Server.update(session=session, name=server.name, online=server.online)
-
-    @staticmethod
-    def _setup_token_auth(api: AsyncApi) -> None:
-        from py3xui import Inbound
-
-        token = api.client.token
-        for sub_api in (api.client, api.inbound, api.database):
-            sub_api.session = "api-token"
-
-            original = sub_api._request_with_retry
-
-            async def _with_bearer(method, url, headers=None, _original=original, **kwargs):
-                headers = dict(headers or {})
-                headers["Authorization"] = f"Bearer {token}"
-                return await _original(method, url, headers, **kwargs)
-
-            sub_api._request_with_retry = _with_bearer
-
-        # 3X-UI v3 may return inbounds with streamSettings=null (e.g. Shadowsocks),
-        # which py3xui's strict model rejects. Parse leniently.
-        inbound_api = api.inbound
-
-        async def get_list_lenient() -> list[Inbound]:
-            response = await inbound_api._get(
-                inbound_api._url("panel/api/inbounds/list"),
-                {"Accept": "application/json"},
-            )
-            inbounds = []
-            for item in response.json().get("obj") or []:
-                if item.get("streamSettings") is None:
-                    item["streamSettings"] = {"network": "tcp", "security": "none"}
-                inbounds.append(Inbound.model_validate(item))
-            return inbounds
-
-        inbound_api.get_list = get_list_lenient
 
     def _remove_server(self, server: Server) -> None:
         if server.id in self._servers:
@@ -100,14 +57,6 @@ class ServerPoolService:
 
         await self._add_server(server)
         logger.info(f"Server {server.name} reinitialized successfully.")
-
-    async def get_inbound_id(self, api: AsyncApi) -> int | None:
-        try:
-            inbounds = await api.inbound.get_list()
-        except Exception as exception:
-            logger.error(f"Failed to fetch inbounds: {exception}")
-            return None
-        return inbounds[0].id
 
     async def get_connection(self, user: User) -> Connection | None:
         if not user.server_id:
@@ -129,7 +78,6 @@ class ServerPoolService:
 
             if server:
                 logger.debug(f"Server {server.name} ({server.host}) found in database.")
-                # TODO: Try to add server to pool
             else:
                 logger.error(f"Server {user.server_id} not found in database.")
 
