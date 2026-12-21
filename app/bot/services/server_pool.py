@@ -30,7 +30,7 @@ class ServerPoolService:
                 username=self.config.xui.USERNAME,
                 password=self.config.xui.PASSWORD,
                 token=self.config.xui.TOKEN,
-                # use_tls_verify=False,
+                use_tls_verify=False,  # Panel is reached via 127.0.0.1; its cert is issued for the server IP.
                 logger=logging.getLogger(f"xui_{server.name}"),
             )
             try:

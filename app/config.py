@@ -71,6 +71,8 @@ class BotConfig:
     PORT: int
     POLLING: bool
     DROP_WEBHOOK: bool
+    NOTIFY_LIFECYCLE: bool
+    SETUP_COMMANDS: bool
 
 
 @dataclass
@@ -307,6 +309,8 @@ def load_config() -> Config:
             PORT=env.int("BOT_PORT", default=DEFAULT_BOT_PORT),
             POLLING=env.bool("BOT_POLLING", default=True),
             DROP_WEBHOOK=env.bool("BOT_DROP_WEBHOOK", default=False),
+            NOTIFY_LIFECYCLE=env.bool("BOT_NOTIFY_LIFECYCLE", default=False),
+            SETUP_COMMANDS=env.bool("BOT_SETUP_COMMANDS", default=False),
         ),
         shop=ShopConfig(
             EMAIL=env.str("SHOP_EMAIL", default=DEFAULT_SHOP_EMAIL),

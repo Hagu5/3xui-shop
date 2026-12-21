@@ -30,10 +30,19 @@ from app.config import DEFAULT_BOT_HOST, DEFAULT_LOCALES_DIR, Config, load_confi
 from app.db.database import Database
 
 
-async def on_shutdown(db: Database, bot: Bot, services: ServicesContainer) -> None:
-    await services.notification.notify_developer(BOT_STOPPED_TAG)
-    await commands.delete(bot)
-    await bot.delete_webhook()
+async def on_shutdown(db: Database, bot: Bot, services: ServicesContainer, config: Config) -> None:
+    if config.bot.NOTIFY_LIFECYCLE:
+        try:
+            await services.notification.notify_developer(BOT_STOPPED_TAG)
+        except Exception as exception:
+            logging.warning(f"Failed to notify developer on shutdown: {exception}")
+    if config.bot.SETUP_COMMANDS:
+        try:
+            await commands.delete(bot)
+        except Exception as exception:
+            logging.warning(f"Failed to delete commands: {exception}")
+    if config.bot.DROP_WEBHOOK:
+        await bot.delete_webhook()
     await bot.session.close()
     await db.close()
     logging.info("Bot stopped.")
@@ -65,7 +74,11 @@ async def on_startup(
                 "Polling will not receive updates until the webhook is removed."
             )
 
-    await services.notification.notify_developer(BOT_STARTED_TAG)
+    if config.bot.NOTIFY_LIFECYCLE:
+        try:
+            await services.notification.notify_developer(BOT_STARTED_TAG)
+        except Exception as exception:
+            logging.warning(f"Failed to notify developer on startup: {exception}")
     logging.info("Bot started.")
 
     tasks.transactions.start_scheduler(db.session)
@@ -173,8 +186,12 @@ async def main() -> None:
     # Include bot routers
     routers.include(app=app, dispatcher=dispatcher)
 
-    # Set up bot commands
-    await commands.setup(bot)
+    # Set up bot commands (global bot menu; enable explicitly when going live)
+    if config.bot.SETUP_COMMANDS:
+        try:
+            await commands.setup(bot)
+        except Exception as exception:
+            logging.warning(f"Failed to set up commands: {exception}")
 
     if config.bot.POLLING:
         if config.bot.DROP_WEBHOOK:
