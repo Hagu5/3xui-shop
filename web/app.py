@@ -18,6 +18,7 @@ import sqlite3
 import time
 import urllib.parse
 from pathlib import Path
+from string import Template
 
 from aiohttp import ClientSession, ClientTimeout, TCPConnector, web
 
@@ -32,7 +33,7 @@ DATA_DIR = BASE_DIR / "app" / "data"
 
 ENV_FILE = Path(os.environ.get("ENV_FILE", BASE_DIR / ".env"))
 
-PAGE = """<!DOCTYPE html>
+PAGE = Template("""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -116,9 +117,9 @@ PAGE = """<!DOCTYPE html>
 $qr_script
 </body>
 </html>
-"""
+""")
 
-PAGE_NO_SUB = """<!DOCTYPE html>
+PAGE_NO_SUB = Template("""<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -147,9 +148,9 @@ PAGE_NO_SUB = """<!DOCTYPE html>
   </div>
 </body>
 </html>
-"""
+""")
 
-QR_SCRIPT = """
+QR_SCRIPT = Template("""
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
   new QRCode(document.getElementById("qr"), {
@@ -167,7 +168,7 @@ QR_SCRIPT = """
     });
   });
 </script>
-"""
+""")
 
 WEBAPP_SCRIPT = """
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
