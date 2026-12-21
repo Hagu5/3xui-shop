@@ -272,37 +272,43 @@ def panel_hosts() -> list[str]:
     return [row[0] for row in rows]
 
 
-async def panel_clients(host: str) -> list[dict]:
+async def panel_client_stats(host: str) -> list[dict]:
+    """Per-client stat entries aggregated across all inbounds."""
     cached = CLIENTS_CACHE.get(host)
     if cached and time.time() - cached[0] < 30:
         return cached[1]
     session = await get_session()
     try:
         async with session.get(
-            f"{host.rstrip('/')}/panel/api/clients/list",
+            f"{host.rstrip('/')}/panel/api/inbounds/list",
             headers={"Authorization": f"Bearer {XUI_TOKEN}", "Accept": "application/json"},
         ) as response:
             body = await response.json()
-            clients = body.get("obj") or []
-            CLIENTS_CACHE[host] = (time.time(), clients)
-            return clients
+            entries: list[dict] = []
+            for inbound in body.get("obj") or []:
+                stats = inbound.get("clientStats") or []
+                entries.extend(stats)
+            CLIENTS_CACHE[host] = (time.time(), entries)
+            return entries
     except Exception as exception:
-        logger.error(f"Panel clients/list failed for {host}: {exception}")
+        logger.error(f"Panel inbounds/list failed for {host}: {exception}")
         return cached[1] if cached else []
 
 
 async def client_stats(tg_id: int) -> dict | None:
-    entries = []
-    for host in panel_hosts():
-        for entry in await panel_clients(host):
-            if entry.get("email") == str(tg_id):
-                entries.append(entry)
+    entries = [
+        entry
+        for host in panel_hosts()
+        for entry in await panel_client_stats(host)
+        if entry.get("email") == str(tg_id)
+    ]
     if not entries:
         return None
+    now_ms = int(time.time() * 1000)
     return {
         "enable": any(e.get("enable") for e in entries),
-        "online": any(e.get("online") for e in entries),
-        "expiry_time": max(e.get("expiry_time") or 0 for e in entries),
+        "online": any((e.get("lastOnline") or 0) > now_ms - 300_000 for e in entries),
+        "expiry_time": max(e.get("expiryTime") or 0 for e in entries),
         "up": sum(e.get("up") or 0 for e in entries),
         "down": sum(e.get("down") or 0 for e in entries),
     }
@@ -410,9 +416,9 @@ async def handle_healthz(request: web.Request) -> web.Response:
     hosts = panel_hosts()
     clients = 0
     for host in hosts:
-        clients += len(await panel_clients(host))
+        clients += len(await panel_client_stats(host))
     return web.json_response(
-        {"ok": True, "panel_hosts": len(hosts), "panel_clients": clients}
+        {"ok": True, "panel_hosts": len(hosts), "panel_client_stats": clients}
     )
 
 
