@@ -34,7 +34,13 @@ class ServerPoolService:
                 logger=logging.getLogger(f"xui_{server.name}"),
             )
             try:
-                await api.login()
+                if self.config.xui.TOKEN:
+                    # 3X-UI v3 authorizes API calls with "Authorization: Bearer <api token>".
+                    # py3xui only supports cookie login, so we inject the header and skip /login.
+                    self._setup_token_auth(api)
+                    await api.inbound.get_list()
+                else:
+                    await api.login()
                 server.online = True
                 server_conn = Connection(server=server, api=api)
                 self._servers[server.id] = server_conn
@@ -45,6 +51,21 @@ class ServerPoolService:
 
             async with self.session() as session:
                 await Server.update(session=session, name=server.name, online=server.online)
+
+    @staticmethod
+    def _setup_token_auth(api: AsyncApi) -> None:
+        token = api.client.token
+        for sub_api in (api.client, api.inbound, api.database):
+            sub_api.session = "api-token"
+
+            original = sub_api._request_with_retry
+
+            async def _with_bearer(method, url, headers=None, _original=original, **kwargs):
+                headers = dict(headers or {})
+                headers["Authorization"] = f"Bearer {token}"
+                return await _original(method, url, headers, **kwargs)
+
+            sub_api._request_with_retry = _with_bearer
 
     def _remove_server(self, server: Server) -> None:
         if server.id in self._servers:
