@@ -73,7 +73,7 @@ class Cardlink(PaymentGateway):
 
     async def create_payment(self, data: SubscriptionData) -> str:
         if await IsDev()(user_id=data.user_id):
-            amount = Decimal("1")
+            amount = Decimal("10")  # Cardlink minimum is ~10 RUB
         else:
             amount = Decimal(str(data.price))
 
