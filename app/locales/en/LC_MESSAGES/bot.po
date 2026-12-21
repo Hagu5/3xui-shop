@@ -852,6 +852,9 @@ msgstr "🔑 Show key"
 msgid "profile:button:connect"
 msgstr "🔌 Connect"
 
+msgid "profile:button:cabinet"
+msgstr "🌐 Account"
+
 #: app/bot/routers/referral/handler.py:35
 msgid "referral:message:user_summary"
 msgstr "🎉 Invite friends and get rewarded!\n"

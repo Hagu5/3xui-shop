@@ -10,6 +10,7 @@ from app.bot.models import ClientData
 from app.bot.services import ServicesContainer
 from app.bot.utils.constants import PREVIOUS_CALLBACK_KEY
 from app.bot.utils.navigation import NavProfile
+from app.config import Config
 from app.db.models import User
 
 from .keyboard import buy_subscription_keyboard, profile_keyboard
@@ -48,6 +49,7 @@ async def callback_profile(
     user: User,
     services: ServicesContainer,
     state: FSMContext,
+    config: Config,
 ) -> None:
     logger.info(f"User {user.tg_id} opened profile page.")
     await state.update_data({PREVIOUS_CALLBACK_KEY: NavProfile.MAIN})
@@ -63,7 +65,7 @@ async def callback_profile(
             return
 
     reply_markup = (
-        profile_keyboard()
+        profile_keyboard(cabinet_url=config.bot.CABINET_URL)
         if client_data and not client_data.has_subscription_expired
         else buy_subscription_keyboard()
     )

@@ -1,4 +1,4 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.utils.i18n import gettext as _
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
@@ -20,7 +20,7 @@ def buy_subscription_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def profile_keyboard() -> InlineKeyboardMarkup:
+def profile_keyboard(cabinet_url: str | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     builder.row(
@@ -35,6 +35,13 @@ def profile_keyboard() -> InlineKeyboardMarkup:
             callback_data=NavDownload.MAIN,
         )
     )
+    if cabinet_url:
+        builder.row(
+            InlineKeyboardButton(
+                text=_("profile:button:cabinet"),
+                web_app=WebAppInfo(url=cabinet_url),
+            )
+        )
 
     builder.row(back_to_main_menu_button())
     return builder.as_markup()

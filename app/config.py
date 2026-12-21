@@ -73,6 +73,7 @@ class BotConfig:
     DROP_WEBHOOK: bool
     NOTIFY_LIFECYCLE: bool
     SETUP_COMMANDS: bool
+    CABINET_URL: str | None
 
 
 @dataclass
@@ -311,6 +312,7 @@ def load_config() -> Config:
             DROP_WEBHOOK=env.bool("BOT_DROP_WEBHOOK", default=False),
             NOTIFY_LIFECYCLE=env.bool("BOT_NOTIFY_LIFECYCLE", default=False),
             SETUP_COMMANDS=env.bool("BOT_SETUP_COMMANDS", default=False),
+            CABINET_URL=env.str("BOT_CABINET_URL", default=None),
         ),
         shop=ShopConfig(
             EMAIL=env.str("SHOP_EMAIL", default=DEFAULT_SHOP_EMAIL),
