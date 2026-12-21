@@ -447,7 +447,19 @@ async def handle_user_page(request: web.Request) -> web.Response:
 async def handle_mini_app(request: web.Request) -> web.Response:
     bot_username = await resolve_bot_username()
     init_data = ""
-    if request.method == "POST":
+
+    # Telegram WebApp passes auth data in the Referer query string.
+    referer = request.headers.get("Referer", "")
+    if referer:
+        try:
+            referer_query = urllib.parse.parse_qs(
+                urllib.parse.urlparse(referer).query
+            )
+            init_data = (referer_query.get("tgWebAppData") or [""])[0]
+        except Exception:
+            init_data = ""
+
+    if not init_data and request.method == "POST":
         try:
             body = await request.post()
             init_data = body.get("initData", "")
