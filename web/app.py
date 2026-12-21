@@ -183,6 +183,29 @@ WEBAPP_SCRIPT = """
 </script>
 """
 
+APP_BOOTSTRAP = Template("""<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>SafeSurf</title></head>
+<body style="background:#0e1621;color:#7d8b99;display:flex;min-height:100vh;
+             align-items:center;justify-content:center;font-family:sans-serif;">
+  <div>Загрузка кабинета…</div>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script>
+    var initData = (window.Telegram && Telegram.WebApp) ? Telegram.WebApp.initData : "";
+    fetch(location.pathname, {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded"},
+      body: "initData=" + encodeURIComponent(initData)
+    }).then(function (response) { return response.text(); }).then(function (html) {
+      document.open(); document.write(html); document.close();
+    }).catch(function () {
+      document.body.innerHTML = "<div>Ошибка загрузки. Попробуйте позже.</div>";
+    });
+  </script>
+</body>
+</html>
+""")
+
 
 def load_env(path: Path) -> dict[str, str]:
     env: dict[str, str] = {}
@@ -445,6 +468,12 @@ async def handle_user_page(request: web.Request) -> web.Response:
 
 
 async def handle_mini_app(request: web.Request) -> web.Response:
+    # GET: serve the bootstrap loader. Telegram WebView on mobile strips the
+    # Referer header, so the loader posts initData (available via JS) back
+    # to this endpoint, and we render the cabinet into the response.
+    if request.method == "GET":
+        return web.Response(text=APP_BOOTSTRAP.substitute(), content_type="text/html")
+
     bot_username = await resolve_bot_username()
     init_data = ""
 
