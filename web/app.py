@@ -2,11 +2,13 @@
 
 Lightweight aiohttp app served behind nginx under /cabinet/.
 Reads the shop's .env and sqlite DB, queries the 3X-UI KIT panel API.
+UI follows the Bedolaga Cabinet visual language (dark bento cards).
 
 Endpoints:
     GET /healthz          - liveness probe
     GET /u/{vpn_id}       - cabinet page by secret subscription id
-    GET /app              - Telegram Mini App entry (initData auth)
+    GET /app              - Telegram Mini App entry (bootstrap loader)
+    POST /app             - validates initData, returns cabinet HTML
 """
 
 import hashlib
@@ -40,79 +42,174 @@ PAGE = Template("""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SafeSurf — Личный кабинет</title>
 <style>
-  :root { --bg:#0e1621; --card:#17212b; --accent:#2b5278; --green:#3fc06a;
-          --red:#e05c5c; --text:#f5f5f5; --muted:#7d8b99; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--text);
-         font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
-         min-height:100vh; display:flex; justify-content:center; padding:20px 14px; }
-  .wrap { width:100%; max-width:480px; }
-  .head { text-align:center; margin:8px 0 20px; }
-  .logo { font-size:32px; font-weight:800; letter-spacing:1px;
-          background:linear-gradient(90deg,#4ea4f6,#3fc06a);
-          -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
-  .card { background:var(--card); border-radius:16px; padding:18px; margin-bottom:14px; }
-  .row { display:flex; justify-content:space-between; align-items:center;
-         padding:8px 0; font-size:15px; }
-  .row .k { color:var(--muted); }
-  .badge { padding:4px 12px; border-radius:12px; font-size:13px; font-weight:600; }
-  .ok { background:rgba(63,192,106,.15); color:var(--green); }
-  .bad { background:rgba(224,92,92,.15); color:var(--red); }
-  .bar { height:8px; background:#0e1621; border-radius:6px; overflow:hidden; margin-top:10px; }
-  .bar > div { height:100%; background:linear-gradient(90deg,#4ea4f6,#3fc06a); }
-  .days { color:var(--muted); font-size:13px; margin-top:6px; }
-  .linkrow { display:flex; gap:8px; margin-top:10px; }
-  input.field { flex:1; background:#0e1621; border:1px solid #2b3a4a; color:var(--text);
-               border-radius:10px; padding:10px 12px; font-size:13px; min-width:0; }
-  button { border:none; border-radius:10px; padding:10px 16px; font-size:14px;
-           font-weight:600; cursor:pointer; }
-  .copy { background:var(--accent); color:#fff; white-space:nowrap; }
-  .extend { display:block; width:100%; background:linear-gradient(90deg,#4ea4f6,#3fc06a);
-            color:#062a12; font-size:16px; padding:14px; margin-top:4px; }
-  .hint { color:var(--muted); font-size:12.5px; line-height:1.55; margin-top:10px; }
-  #qr { display:flex; justify-content:center; padding:14px 0 4px; }
-  #qr img, #qr canvas { border-radius:12px; }
-  .apps { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .apps a { background:#0e1621; border:1px solid #2b3a4a; color:#7db8f0;
-            text-decoration:none; font-size:13px; padding:7px 12px; border-radius:10px; }
-  .center { text-align:center; }
+  :root {
+    --bg: #0a0f1a;
+    --card: rgba(15, 23, 42, 0.72);
+    --card-border: rgba(148, 163, 184, 0.12);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex; justify-content: center;
+    padding: 20px 14px 40px;
+  }
+  .wrap { width: 100%; max-width: 460px; }
+  .head { text-align: center; margin: 10px 0 18px; }
+  .logo {
+    font-size: 30px; font-weight: 800; letter-spacing: .5px;
+    background: linear-gradient(90deg, #60a5fa, #22c55e);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+  .card {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 24px;
+    padding: 24px 22px;
+    margin-bottom: 16px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 4px 24px rgba(0,0,0,.35);
+  }
+  .zone-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: $zone_color; }
+  .zone-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: $zone_color;
+  }
+  .badge {
+    margin-left: auto;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    border: 1px solid rgba(59,130,246,.3); color: #60a5fa;
+    background: rgba(59,130,246,.1);
+    padding: 3px 8px; border-radius: 8px;
+  }
+  .card-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .big {
+    font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1;
+    color: $zone_color; margin: 10px 0 2px;
+  }
+  .big small { font-size: 18px; font-weight: 600; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13px; }
+
+  .bar { height: 8px; border-radius: 999px; background: rgba(148,163,184,.15); overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; border-radius: 999px; background: $zone_color; width: $traffic_pct%; transition: width .6s ease; }
+
+  .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12.5px; color: var(--text);
+    background: rgba(148,163,184,.1);
+    border: 1px solid var(--card-border);
+    padding: 6px 12px; border-radius: 999px;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .mini { padding: 16px; border-radius: 20px; }
+  .mini .k { font-size: 12px; color: var(--muted); }
+  .mini .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+
+  .linkrow { display: flex; gap: 8px; margin-top: 12px; }
+  input.field {
+    flex: 1; min-width: 0;
+    background: rgba(10,15,26,.8); border: 1px solid var(--card-border);
+    color: var(--text); border-radius: 12px; padding: 11px 12px; font-size: 12.5px;
+  }
+  button.act {
+    border: none; border-radius: 12px; padding: 11px 16px;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+    background: var(--accent); color: #fff; white-space: nowrap;
+  }
+  #qr { display: flex; justify-content: center; padding: 16px 0 6px; }
+  #qr img, #qr canvas { border-radius: 16px; }
+  .apps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .apps a {
+    background: rgba(148,163,184,.08); border: 1px solid var(--card-border);
+    color: #93c5fd; text-decoration: none; font-size: 12.5px;
+    padding: 7px 12px; border-radius: 999px;
+  }
+  .extend {
+    display: block; width: 100%; text-align: center; text-decoration: none;
+    background: linear-gradient(90deg, #2563eb, #3b82f6);
+    color: #fff; font-size: 16px; font-weight: 700;
+    padding: 15px; border-radius: 16px; margin-top: 4px;
+    box-shadow: 0 8px 24px rgba(37,99,235,.35);
+  }
+  .foot { text-align: center; margin-top: 16px; }
+  .foot a { color: #93c5fd; text-decoration: none; font-size: 13px; }
+  .section-label {
+    font-family: ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 4px 6px;
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head">
     <div class="logo">SafeSurf</div>
-    <div class="sub">Личный кабинет VPN</div>
+    <div class="sub">Личный кабинет</div>
   </div>
 
+  <div class="section-label">Подписка</div>
   <div class="card">
-    <div class="row"><span class="k">Пользователь</span><span>$name</span></div>
-    <div class="row"><span class="k">Статус</span><span class="badge $status_class">$status</span></div>
-    $expiry_row
-    $days_row
-    $traffic_row
+    <div class="zone-row">
+      <div class="dot"></div>
+      <span class="zone-label">$zone_label</span>
+      <span class="badge">$status</span>
+    </div>
+    <div class="card-title">Использование трафика</div>
+    <div class="big">$traffic_big</div>
+    <div class="muted">$traffic_sub</div>
+    <div class="bar"><div></div></div>
+    <div class="meta">
+      <span class="pill">📅 $expiry_text</span>
+      <span class="pill">📱 Устройства: $devices_text</span>
+      <span class="pill">🟢 $activity</span>
+    </div>
   </div>
 
-  $subscription_block
+  <div class="grid2">
+    <div class="card mini">
+      <div class="k">Осталось дней</div>
+      <div class="v">$days_left</div>
+    </div>
+    <div class="card mini">
+      <div class="k">Скачано за всё время</div>
+      <div class="v">$total_used</div>
+    </div>
+  </div>
 
+  <div class="section-label">Подключение</div>
   <div class="card">
-    <div class="k" style="color:var(--muted);font-size:14px;">Приложения для подключения</div>
+    <div class="muted">Ссылка подписки — добавьте её в приложение:</div>
+    <div class="linkrow">
+      <input class="field" id="sub" readonly value="$sub_link">
+      <button class="act copy" data-target="sub">Копировать</button>
+    </div>
+    <div id="qr"></div>
     <div class="apps">
       <a href="https://play.google.com/store/apps/details?id=com.v2ray.ang" target="_blank">Android · v2rayNG</a>
       <a href="https://apps.apple.com/app/id6445966798" target="_blank">iOS · V2Box</a>
       <a href="https://github.com/2dust/v2rayN/releases" target="_blank">Windows · v2rayN</a>
       <a href="https://github.com/MatsuriDayo/nekoray/releases" target="_blank">ПК · NekoRay</a>
     </div>
-    <div class="hint">Установите приложение, скопируйте ссылку подписки выше
-    (или отсканируйте QR-код) и добавьте её в разделе подписок.</div>
   </div>
 
-  <a class="extend" style="text-decoration:none;text-align:center;" href="$extend_url">
-    ⭐ Продлить подписку
-  </a>
-  <div class="hint center" style="margin-top:12px;">
-    Поддержка: <a style="color:#7db8f0;" href="https://t.me/$bot_username">@$bot_username</a>
+  <a class="extend" href="$extend_url">⭐ Продлить подписку</a>
+  <div class="foot">
+    Поддержка: <a href="https://t.me/$bot_username">@$bot_username</a>
   </div>
 </div>
 $qr_script
@@ -125,20 +222,29 @@ PAGE_NO_SUB = Template("""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SafeSurf — Личный кабинет</title>
+<title>SafeSurf</title>
 <style>
-  body { background:#0e1621; color:#f5f5f5; min-height:100vh; display:flex;
-         align-items:center; justify-content:center; padding:20px;
-         font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif; }
-  .card { background:#17212b; border-radius:16px; padding:28px; max-width:420px;
-          width:100%; text-align:center; }
-  .logo { font-size:28px; font-weight:800;
-          background:linear-gradient(90deg,#4ea4f6,#3fc06a);
-          -webkit-background-clip:text; background-clip:text; color:transparent; }
-  p { color:#7d8b99; margin:14px 0 20px; line-height:1.5; }
-  a.btn { display:block; background:linear-gradient(90deg,#4ea4f6,#3fc06a);
-          color:#062a12; font-weight:700; text-decoration:none;
-          padding:14px; border-radius:12px; font-size:16px; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
+    color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  .card {
+    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
+    border-radius: 24px; padding: 30px 26px; max-width: 420px; width: 100%;
+    text-align: center; backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-size: 30px; font-weight: 800;
+    background: linear-gradient(90deg,#60a5fa,#22c55e);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  p { color:#94a3b8; margin:16px 0 22px; line-height:1.55; font-size:14.5px; }
+  a.btn {
+    display:block; background:linear-gradient(90deg,#2563eb,#3b82f6); color:#fff;
+    font-weight:700; text-decoration:none; padding:14px; border-radius:16px; font-size:16px;
+    box-shadow:0 8px 24px rgba(37,99,235,.35);
+  }
 </style>
 </head>
 <body>
@@ -156,7 +262,7 @@ QR_SCRIPT = Template("""
 <script>
   new QRCode(document.getElementById("qr"), {
     text: "$sub_link", width: 180, height: 180,
-    colorDark: "#17212b", colorLight: "#ffffff",
+    colorDark: "#0f172a", colorLight: "#ffffff",
   });
   document.querySelectorAll(".copy").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -177,8 +283,8 @@ WEBAPP_SCRIPT = """
   if (window.Telegram && Telegram.WebApp) {
     Telegram.WebApp.ready();
     Telegram.WebApp.expand();
-    Telegram.WebApp.setHeaderColor("#0e1621");
-    Telegram.WebApp.setBackgroundColor("#0e1621");
+    Telegram.WebApp.setHeaderColor("#0a0f1a");
+    Telegram.WebApp.setBackgroundColor("#0a0f1a");
   }
 </script>
 """
@@ -186,7 +292,7 @@ WEBAPP_SCRIPT = """
 APP_BOOTSTRAP = Template("""<!DOCTYPE html>
 <html lang="ru">
 <head><meta charset="utf-8"><title>SafeSurf</title></head>
-<body style="background:#0e1621;color:#7d8b99;display:flex;min-height:100vh;
+<body style="background:#0a0f1a;color:#94a3b8;display:flex;min-height:100vh;
              align-items:center;justify-content:center;font-family:sans-serif;">
   <div>Загрузка кабинета…</div>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -229,14 +335,15 @@ SUBSCRIPTION_PATH = ENV.get("XUI_SUBSCRIPTION_PATH", "/user/")
 DB_PATH = DATA_DIR / f"{ENV.get('DB_NAME', 'bot_database')}.sqlite3"
 
 SESSION: ClientSession | None = None
-CLIENTS_CACHE: dict[str, tuple[float, list[dict]]] = {}
+INBOUNDS_CACHE: dict[str, tuple[float, list[dict]]] = {}
 BOT_USERNAME_RESOLVED_AT = 0.0
+
+GB = 1024**3
 
 
 def subscription_url(vpn_id: str) -> str:
     base = PUBLIC_HOST.rstrip("/")
-    url = f"{base}:{SUBSCRIPTION_PORT}{SUBSCRIPTION_PATH}{vpn_id}"
-    return url
+    return f"{base}:{SUBSCRIPTION_PORT}{SUBSCRIPTION_PATH}{vpn_id}"
 
 
 async def get_session() -> ClientSession:
@@ -296,9 +403,8 @@ def panel_hosts() -> list[str]:
     return [row[0] for row in rows]
 
 
-async def panel_client_stats(host: str) -> list[dict]:
-    """Per-client stat entries aggregated across all inbounds."""
-    cached = CLIENTS_CACHE.get(host)
+async def panel_inbounds(host: str) -> list[dict]:
+    cached = INBOUNDS_CACHE.get(host)
     if cached and time.time() - cached[0] < 30:
         return cached[1]
     session = await get_session()
@@ -308,34 +414,47 @@ async def panel_client_stats(host: str) -> list[dict]:
             headers={"Authorization": f"Bearer {XUI_TOKEN}", "Accept": "application/json"},
         ) as response:
             body = await response.json()
-            entries: list[dict] = []
-            for inbound in body.get("obj") or []:
-                stats = inbound.get("clientStats") or []
-                entries.extend(stats)
-            CLIENTS_CACHE[host] = (time.time(), entries)
-            return entries
+            inbounds = body.get("obj") or []
+            INBOUNDS_CACHE[host] = (time.time(), inbounds)
+            return inbounds
     except Exception as exception:
         logger.error(f"Panel inbounds/list failed for {host}: {exception}")
         return cached[1] if cached else []
 
 
 async def client_stats(tg_id: int) -> dict | None:
-    entries = [
-        entry
-        for host in panel_hosts()
-        for entry in await panel_client_stats(host)
-        if entry.get("email") == str(tg_id)
-    ]
-    if not entries:
-        return None
-    now_ms = int(time.time() * 1000)
-    return {
-        "enable": any(e.get("enable") for e in entries),
-        "online": any((e.get("lastOnline") or 0) > now_ms - 300_000 for e in entries),
-        "expiry_time": max(e.get("expiryTime") or 0 for e in entries),
-        "up": sum(e.get("up") or 0 for e in entries),
-        "down": sum(e.get("down") or 0 for e in entries),
-    }
+    """Aggregate panel data for a client: limits from inbound settings,
+    activity/traffic from clientStats."""
+    email = str(tg_id)
+    merged: dict | None = None
+    for host in panel_hosts():
+        for inbound in await panel_inbounds(host):
+            settings = inbound.get("settings") or {}
+            if isinstance(settings, str):
+                settings = json.loads(settings)
+            for client in settings.get("clients", []):
+                if client.get("email") == email:
+                    merged = merged or {}
+                    merged["limit"] = client.get("limitIp") or 0
+                    merged["total"] = max(
+                        merged.get("total", 0), int(client.get("totalGB") or 0)
+                    )
+            for stat in inbound.get("clientStats") or []:
+                if stat.get("email") == email:
+                    merged = merged or {}
+                    merged["enable"] = bool(merged.get("enable") or stat.get("enable"))
+                    seen = int(stat.get("lastOnline") or 0)
+                    if seen > 0:
+                        merged["devices_online"] = merged.get("devices_online", 0) + 1
+                        merged["last_online"] = max(
+                            merged.get("last_online", 0), seen
+                        )
+                    merged["up"] = merged.get("up", 0) + int(stat.get("up") or 0)
+                    merged["down"] = merged.get("down", 0) + int(stat.get("down") or 0)
+                    merged["expiry_time"] = max(
+                        merged.get("expiry_time", 0), int(stat.get("expiryTime") or 0)
+                    )
+    return merged
 
 
 def validate_init_data(init_data: str) -> dict | None:
@@ -363,71 +482,95 @@ def validate_init_data(init_data: str) -> dict | None:
         return None
 
 
-def format_traffic(stats: dict) -> str:
-    total = (stats["up"] + stats["down"]) / (1024**3)
-    return f"{total:.1f} ГБ"
+def fmt_gb(num_bytes: float) -> str:
+    if num_bytes <= 0:
+        return "0 ГБ"
+    return f"{num_bytes / GB:.1f} ГБ"
+
+
+def fmt_days(expiry_ms: int) -> tuple[str, str]:
+    if expiry_ms <= 0:
+        return "бессрочно", "∞"
+    now_ms = int(time.time() * 1000)
+    days = max(0, (expiry_ms - now_ms) // 86400000)
+    date = time.strftime("%d.%m.%Y", time.localtime(expiry_ms / 1000))
+    return f"{date} · {days} дн", str(days)
+
+
+def fmt_activity(last_online: int) -> str:
+    if last_online <= 0:
+        return "нет подключений"
+    delta = int(time.time() * 1000) - last_online
+    if delta < 5 * 60_000:
+        return "онлайн"
+    minutes = delta // 60_000
+    if minutes < 60:
+        return f"{minutes} мин назад"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours} ч назад"
+    return f"{hours // 24} дн назад"
 
 
 def render_cabinet_html(
-    name: str, stats: dict | None, vpn_id: str, bot_username: str, webapp: bool
+    name: str, stats: dict, vpn_id: str, bot_username: str, webapp: bool
 ) -> str:
-    if stats is None:
+    if not stats:
         return PAGE_NO_SUB.substitute(
             message="Активная подписка не найдена. Оформите её в боте — это займёт минуту.",
             bot_username=bot_username,
         )
 
     now_ms = int(time.time() * 1000)
-    expiry_ms = stats["expiry_time"]
-    unlimited = expiry_ms <= 0
-    active = stats["enable"] and (unlimited or expiry_ms > now_ms)
+    expiry_ms = stats.get("expiry_time", 0)
+    unlimited_traffic = stats.get("total", 0) <= 0
+    active = stats.get("enable", True) and (expiry_ms <= 0 or expiry_ms > now_ms)
 
-    if active:
-        status, status_class = ("Активна", "ok") if not stats["online"] else ("Активна · онлайн", "ok")
+    used = stats.get("up", 0) + stats.get("down", 0)
+    if unlimited_traffic:
+        traffic_pct = 0
+        zone_color = "#22c55e"
+        zone_label = "Безлимитный трафик"
+        traffic_big = "∞"
+        traffic_sub = f"Использовано {fmt_gb(used)}"
     else:
-        status, status_class = ("Истекла" if expiry_ms > 0 else "Отключена", "bad")
+        total = stats["total"]
+        traffic_pct = max(1, min(100, int(used / total * 100)))
+        if traffic_pct < 70:
+            zone_color = "#22c55e"
+        elif traffic_pct < 90:
+            zone_color = "#f59e0b"
+        else:
+            zone_color = "#ef4444"
+        zone_label = "Трафик"
+        traffic_big = f"{traffic_pct}<small>%</small>"
+        traffic_sub = f"{fmt_gb(used)} из {fmt_gb(total)}"
 
-    if unlimited:
-        expiry_row = '<div class="row"><span class="k">Оплачено до</span><span>бессрочно</span></div>'
-        days_row = ""
-        progress = 100
-    else:
-        expiry = time.strftime("%d.%m.%Y", time.localtime(expiry_ms / 1000))
-        days_left = max(0, (expiry_ms - now_ms) // 86400000)
-        period = 30
-        progress = max(0, min(100, int(days_left / period * 100)))
-        expiry_row = (
-            f'<div class="row"><span class="k">Оплачено до</span><span>{expiry}</span></div>'
-        )
-        days_row = (
-            f'<div class="days">Осталось дней: {days_left}</div>'
-            f'<div class="bar"><div style="width:{progress}%"></div></div>'
-        )
+    if not active:
+        zone_color = "#ef4444"
+        zone_label = "Подписка истекла"
 
-    traffic_row = (
-        f'<div class="row"><span class="k">Трафик</span>'
-        f"<span>{format_traffic(stats)}</span></div>"
-    )
-
+    status = "Активна" if active else "Истекла"
+    expiry_text, days_left = fmt_days(expiry_ms)
+    limit = stats.get("limit", 0)
+    devices_online = stats.get("devices_online", 0)
+    devices_text = f"{devices_online} / {limit if limit > 0 else '∞'}"
+    activity = fmt_activity(stats.get("last_online", 0))
     sub_link = subscription_url(vpn_id)
-    subscription_block = f"""
-  <div class="card">
-    <div class="k" style="color:var(--muted);font-size:14px;">Ссылка подписки</div>
-    <div class="linkrow">
-      <input class="field" id="sub" readonly value="{sub_link}">
-      <button class="copy" data-target="sub">Копировать</button>
-    </div>
-    <div id="qr"></div>
-  </div>"""
 
     page = PAGE.substitute(
-        name=name,
+        zone_color=zone_color,
+        zone_label=zone_label,
         status=status,
-        status_class=status_class,
-        expiry_row=expiry_row,
-        days_row=days_row,
-        traffic_row=traffic_row,
-        subscription_block=subscription_block,
+        traffic_big=traffic_big,
+        traffic_sub=traffic_sub,
+        traffic_pct=traffic_pct,
+        expiry_text=expiry_text,
+        devices_text=devices_text,
+        activity=activity,
+        days_left=days_left,
+        total_used=fmt_gb(used),
+        sub_link=sub_link,
         extend_url=f"https://t.me/{bot_username}",
         bot_username=bot_username,
         qr_script=QR_SCRIPT.substitute(sub_link=sub_link),
@@ -441,7 +584,8 @@ async def handle_healthz(request: web.Request) -> web.Response:
     hosts = panel_hosts()
     clients = 0
     for host in hosts:
-        clients += len(await panel_client_stats(host))
+        for inbound in await panel_inbounds(host):
+            clients += len(inbound.get("clientStats") or [])
     return web.json_response(
         {"ok": True, "panel_hosts": len(hosts), "panel_client_stats": clients}
     )
