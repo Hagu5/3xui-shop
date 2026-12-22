@@ -812,6 +812,7 @@ async def notify_admins_ticket(text: str, ticket_id: int) -> None:
     session = await get_session()
     payload = {
         "text": text,
+        "parse_mode": "HTML",
         "reply_markup": {
             "inline_keyboard": [
                 [
@@ -840,7 +841,7 @@ async def notify_user_message(chat_id: int, text: str) -> None:
     try:
         async with session.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-            json={"chat_id": chat_id, "text": text},
+            json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
         ) as response:
             if response.status != 200:
                 logger.warning(f"User notify to {chat_id} failed: {response.status}")
