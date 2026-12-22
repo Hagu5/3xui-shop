@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters import IsAdmin
 from app.bot.models import ServicesContainer
-from app.bot.utils.constants import MAIN_MESSAGE_ID_KEY
+from app.bot.utils.constants import MAIN_MESSAGE_ID_KEY, PREVIOUS_CALLBACK_KEY
 from app.bot.utils.navigation import NavMain
 from app.config import Config
 from app.db.models import Invite, Referral, User
@@ -183,6 +183,10 @@ async def redirect_to_main_menu(
             storage=storage,
             key=StorageKey(bot_id=bot.id, chat_id=user.tg_id, user_id=user.tg_id),
         )
+
+    # The main menu is the root of the navigation tree: reset the back-chain so
+    # pages opened from here (e.g. download) return straight to the main menu.
+    await state.update_data({PREVIOUS_CALLBACK_KEY: NavMain.MAIN_MENU})
 
     main_message_id = await state.get_value(MAIN_MESSAGE_ID_KEY)
     is_admin = await IsAdmin()(user_id=user.tg_id)
