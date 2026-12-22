@@ -878,9 +878,11 @@ msgstr "⬅️ Назад"
 
 msgid "settings:message:main"
 msgstr ""
-"⚙️ Настройки\n"
+"⚙️ <b>Настройки</b>\n"
 "\n"
-"{name}, здесь можно открыть личный кабинет или обратиться в поддержку."
+"👤 {name}\n"
+"\n"
+"Здесь можно открыть личный кабинет или обратиться в поддержку."
 
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"
@@ -949,7 +951,7 @@ msgstr ""
 #: app/bot/routers/profile/handler.py:31
 msgid "profile:message:subscription_expiry_time"
 msgstr ""
-"Заканчивается через: {expiry_time}\n"
+"Заканчивается через: <b>{expiry_time}</b>\n"
 "\n"
 
 #: app/bot/routers/profile/handler.py:33
@@ -1313,14 +1315,14 @@ msgid "payment:message:extend_success"
 msgstr ""
 "✅ <b>Оплата прошла успешно!</b>\n"
 "\n"
-"Ваша подписка продлена на {duration}."
+"Ваша подписка продлена на <b>{duration}</b>."
 
 #: app/bot/services/notification.py:198
 msgid "payment:message:change_success"
 msgstr ""
 "✅ <b>Оплата прошла успешно!</b>\n"
 "\n"
-"Ваша подписка была обновлена ​​на {device} и {duration}."
+"Ваша подписка была обновлена: <b>{device}</b> на <b>{duration}</b>."
 
 #: app/bot/tasks/subscription_expiry.py:55
 msgid "task:message:subscription_expiry"

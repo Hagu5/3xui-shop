@@ -869,9 +869,11 @@ msgstr "⬅️ Back"
 
 msgid "settings:message:main"
 msgstr ""
-"⚙️ Settings\n"
+"⚙️ <b>Settings</b>\n"
 "\n"
-"{name}, open your account or contact support here."
+"👤 {name}\n"
+"\n"
+"Open your account or contact support here."
 
 #: app/bot/routers/main_menu/keyboard.py:25
 msgid "referral:button:get_referred_trial"
@@ -940,7 +942,7 @@ msgstr ""
 #: app/bot/routers/profile/handler.py:31
 msgid "profile:message:subscription_expiry_time"
 msgstr ""
-"Expires in: {expiry_time}\n"
+"Expires in: <b>{expiry_time}</b>\n"
 "\n"
 
 #: app/bot/routers/profile/handler.py:33
@@ -1300,14 +1302,14 @@ msgid "payment:message:extend_success"
 msgstr ""
 "✅ <b>Payment successful!</b>\n"
 "\n"
-"Your subscription has been extended for {duration}."
+"Your subscription has been extended for <b>{duration}</b>."
 
 #: app/bot/services/notification.py:198
 msgid "payment:message:change_success"
 msgstr ""
 "✅ <b>Payment successful!</b>\n"
 "\n"
-"Your subscription has been updated to {device} and {duration}."
+"Your subscription has been updated: <b>{device}</b> for <b>{duration}</b>."
 
 #: app/bot/tasks/subscription_expiry.py:55
 msgid "task:message:subscription_expiry"
