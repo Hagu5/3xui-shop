@@ -142,6 +142,7 @@ async def command_main_menu(
         ),
     )
     await state.update_data({MAIN_MESSAGE_ID_KEY: main_menu.message_id})
+    await state.update_data({PREVIOUS_CALLBACK_KEY: NavMain.MAIN_MENU})
 
 
 @router.callback_query(F.data == NavMain.MAIN_MENU)
@@ -155,6 +156,7 @@ async def callback_main_menu(
     logger.info(f"User {user.tg_id} returned to main menu page.")
     await state.clear()
     await state.update_data({MAIN_MESSAGE_ID_KEY: callback.message.message_id})
+    await state.update_data({PREVIOUS_CALLBACK_KEY: NavMain.MAIN_MENU})
     is_admin = await IsAdmin()(user_id=user.tg_id)
     await callback.message.edit_text(
         text=await prepare_main_menu_text(user=user, services=services),
