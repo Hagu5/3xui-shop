@@ -4,11 +4,16 @@ Lightweight aiohttp app served behind nginx under /cabinet/.
 Reads the shop's .env and sqlite DB, queries the 3X-UI KIT panel API.
 UI follows the Bedolaga Cabinet visual language (dark bento cards).
 
+Purchase flow: the cabinet creates a Cardlink bill itself, inserts a PENDING
+transaction (payment_id="cardlink:<bill_id>") into the shared sqlite DB, and
+the bot's Cardlink poller (1 min) picks it up and fulfills the order.
+
 Endpoints:
     GET /healthz          - liveness probe
     GET /u/{vpn_id}       - cabinet page by secret subscription id
     GET /app              - Telegram Mini App entry (bootstrap loader)
     POST /app             - validates initData, returns cabinet HTML
+    POST /buy             - create Cardlink bill for renewal/traffic (form post)
 """
 
 import hashlib
@@ -19,6 +24,7 @@ import os
 import sqlite3
 import time
 import urllib.parse
+import uuid
 from pathlib import Path
 from string import Template
 
@@ -115,10 +121,10 @@ PAGE = Template("""<!DOCTYPE html>
     border: 1px solid var(--card-border);
     padding: 6px 12px; border-radius: 999px;
   }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-  .mini { padding: 16px; border-radius: 20px; }
-  .mini .k { font-size: 12px; color: var(--muted); }
-  .mini .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .mini { padding: 14px 12px; border-radius: 20px; margin-bottom: 0; }
+  .mini .k { font-size: 11px; color: var(--muted); }
+  .mini .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
 
   .linkrow { display: flex; gap: 8px; margin-top: 12px; }
   input.field {
@@ -139,13 +145,32 @@ PAGE = Template("""<!DOCTYPE html>
     color: #93c5fd; text-decoration: none; font-size: 12.5px;
     padding: 7px 12px; border-radius: 999px;
   }
-  .extend {
-    display: block; width: 100%; text-align: center; text-decoration: none;
-    background: linear-gradient(90deg, #2563eb, #3b82f6);
-    color: #fff; font-size: 16px; font-weight: 700;
-    padding: 15px; border-radius: 16px; margin-top: 4px;
+
+  .buy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  button.buy {
+    border: 1px solid var(--card-border); border-radius: 16px;
+    background: rgba(148,163,184,.07); color: var(--text);
+    padding: 13px 8px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  button.buy:hover { background: rgba(59,130,246,.15); border-color: rgba(59,130,246,.4); }
+  button.buy .price { display: block; color: var(--muted); font-weight: 600; font-size: 12px; margin-top: 3px; }
+  button.buy.primary {
+    background: linear-gradient(90deg, #2563eb, #3b82f6); border: none; color: #fff;
     box-shadow: 0 8px 24px rgba(37,99,235,.35);
   }
+  button.buy.primary .price { color: rgba(255,255,255,.8); }
+
+  .hist { margin-top: 12px; }
+  .hist .row {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 9px 2px; border-bottom: 1px solid rgba(148,163,184,.08);
+    font-size: 12.5px;
+  }
+  .hist .row:last-child { border-bottom: none; }
+  .hist .when { color: var(--muted); white-space: nowrap; }
+  .hist .sum { font-weight: 700; white-space: nowrap; }
+
   .foot { text-align: center; margin-top: 16px; }
   .foot a { color: #93c5fd; text-decoration: none; font-size: 13px; }
   .section-label {
@@ -153,6 +178,7 @@ PAGE = Template("""<!DOCTYPE html>
     letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
     margin: 0 0 4px 6px;
   }
+  .ref-stats { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -180,14 +206,18 @@ PAGE = Template("""<!DOCTYPE html>
     </div>
   </div>
 
-  <div class="grid2">
+  <div class="grid3">
     <div class="card mini">
       <div class="k">Осталось дней</div>
       <div class="v">$days_left</div>
     </div>
     <div class="card mini">
-      <div class="k">Скачано за всё время</div>
+      <div class="k">Скачано всего</div>
       <div class="v">$total_used</div>
+    </div>
+    <div class="card mini">
+      <div class="k">Баланс</div>
+      <div class="v">$balance ₽</div>
     </div>
   </div>
 
@@ -207,12 +237,91 @@ PAGE = Template("""<!DOCTYPE html>
     </div>
   </div>
 
-  <a class="extend" href="$extend_url">⭐ Продлить подписку</a>
+  <div class="section-label">⭐ $renew_title</div>
+  <div class="card">
+    <div class="muted">$renew_hint</div>
+    <div class="buy-grid">
+      $renew_buttons
+    </div>
+  </div>
+
+  <div class="section-label">📶 Докупить трафик</div>
+  <div class="card">
+    <div class="muted">Пакеты действуют на текущую подписку, трафик суммируется.</div>
+    <div class="buy-grid">
+      $traffic_buttons
+    </div>
+  </div>
+
+  <div class="section-label">🤝 Партнёрская программа</div>
+  <div class="card">
+    <div class="muted">Приглашайте друзей — получайте 25% с каждого их пополнения на баланс.</div>
+    <div class="linkrow">
+      <input class="field" id="ref" readonly value="$ref_link">
+      <button class="act copy" data-target="ref">Копировать</button>
+    </div>
+    <div id="refqr"></div>
+    <div class="ref-stats">
+      <span class="pill">👥 Приглашено: $ref_count</span>
+      <span class="pill">💰 Заработано: $ref_earned ₽</span>
+    </div>
+  </div>
+
+  <div class="section-label">📋 История платежей</div>
+  <div class="card">
+    <div class="hist">
+      $history_rows
+    </div>
+  </div>
+
   <div class="foot">
     Поддержка: <a href="https://t.me/$bot_username">@$bot_username</a>
   </div>
 </div>
 $qr_script
+</body>
+</html>
+""")
+
+PAGE_PAY = Template("""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SafeSurf — Оплата</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
+    color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 20px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  .card {
+    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
+    border-radius: 24px; padding: 30px 26px; max-width: 420px; width: 100%;
+    text-align: center; backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-size: 28px; font-weight: 800;
+    background: linear-gradient(90deg,#60a5fa,#22c55e);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  p { color:#94a3b8; margin:14px 0 22px; line-height:1.55; font-size:14.5px; }
+  a.btn {
+    display:block; background:linear-gradient(90deg,#2563eb,#3b82f6); color:#fff;
+    font-weight:700; text-decoration:none; padding:15px; border-radius:16px; font-size:16px;
+    box-shadow:0 8px 24px rgba(37,99,235,.35);
+  }
+  .muted { color:#64748b; font-size:12px; margin-top:16px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">SafeSurf</div>
+    <p>$message</p>
+    <a class="btn" href="$pay_url" target="_blank">Перейти к оплате</a>
+    <div class="muted">После оплаты заказ выполнится автоматически в течение минуты.</div>
+  </div>
 </body>
 </html>
 """)
@@ -262,6 +371,10 @@ QR_SCRIPT = Template("""
 <script>
   new QRCode(document.getElementById("qr"), {
     text: "$sub_link", width: 180, height: 180,
+    colorDark: "#0f172a", colorLight: "#ffffff",
+  });
+  new QRCode(document.getElementById("refqr"), {
+    text: "$ref_link", width: 140, height: 140,
     colorDark: "#0f172a", colorLight: "#ffffff",
   });
   document.querySelectorAll(".copy").forEach(function (btn) {
@@ -334,9 +447,15 @@ SUBSCRIPTION_PORT = int(ENV.get("XUI_SUBSCRIPTION_PORT", "443"))
 SUBSCRIPTION_PATH = ENV.get("XUI_SUBSCRIPTION_PATH", "/user/")
 DB_PATH = DATA_DIR / f"{ENV.get('DB_NAME', 'bot_database')}.sqlite3"
 
+CARDLINK_SHOP_ID = ENV.get("CARDLINK_SHOP_ID", "")
+CARDLINK_API_TOKEN = ENV.get("CARDLINK_API_TOKEN", "")
+CARDLINK_BASE_URL = ENV.get("CARDLINK_BASE_URL", "https://cardlink.link/api/v1")
+
 SESSION: ClientSession | None = None
 INBOUNDS_CACHE: dict[str, tuple[float, list[dict]]] = {}
 BOT_USERNAME_RESOLVED_AT = 0.0
+PLANS_CACHE: dict = {"mtime": 0.0, "data": {"durations": [], "plans": []}}
+PACKAGES_CACHE: dict = {"mtime": 0.0, "packages": []}
 
 GB = 1024**3
 
@@ -382,9 +501,18 @@ def db_query(sql: str, params: tuple = ()) -> list[tuple]:
         connection.close()
 
 
+def db_execute(sql: str, params: tuple = ()) -> None:
+    connection = sqlite3.connect(DB_PATH)
+    try:
+        connection.execute(sql, params)
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def find_user_by_vpn_id(vpn_id: str) -> tuple | None:
     rows = db_query(
-        "SELECT tg_id, first_name, username FROM users WHERE vpn_id = ?", (vpn_id,)
+        "SELECT tg_id, first_name, username, vpn_id FROM users WHERE vpn_id = ?", (vpn_id,)
     )
     return rows[0] if rows else None
 
@@ -394,6 +522,66 @@ def find_user_by_tg_id(tg_id: int) -> tuple | None:
         "SELECT tg_id, first_name, username, vpn_id FROM users WHERE tg_id = ?", (tg_id,)
     )
     return rows[0] if rows else None
+
+
+def get_balance_kopeks(tg_id: int) -> int:
+    rows = db_query("SELECT kopeks FROM balances WHERE tg_id = ?", (tg_id,))
+    return rows[0][0] if rows else 0
+
+
+def get_referral_stats(tg_id: int) -> tuple[int, float]:
+    invited = db_query(
+        "SELECT COUNT(*) FROM referrals WHERE referrer_tg_id = ?", (tg_id,)
+    )[0][0]
+    earned = db_query(
+        "SELECT COALESCE(SUM(amount), 0) FROM referrer_rewards "
+        "WHERE user_tg_id = ? AND reward_type = 'money'",
+        (tg_id,),
+    )[0][0]
+    return invited, float(earned or 0)
+
+
+def get_payment_history(tg_id: int, limit: int = 10) -> list[tuple]:
+    return db_query(
+        "SELECT payment_id, subscription, status, created_at FROM transactions "
+        "WHERE tg_id = ? ORDER BY created_at DESC LIMIT ?",
+        (tg_id, limit),
+    )
+
+
+def load_plans() -> dict:
+    path = DATA_DIR / "plans.json"
+    try:
+        mtime = path.stat().st_mtime
+        if mtime != PLANS_CACHE["mtime"]:
+            PLANS_CACHE["data"] = json.loads(path.read_text(encoding="utf-8"))
+            PLANS_CACHE["mtime"] = mtime
+    except Exception as exception:
+        logger.error(f"Failed to load plans.json: {exception}")
+    return PLANS_CACHE["data"]
+
+
+def load_traffic_packages() -> list[dict]:
+    path = DATA_DIR / "traffic_packages.json"
+    try:
+        mtime = path.stat().st_mtime
+        if mtime != PACKAGES_CACHE["mtime"]:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            PACKAGES_CACHE["packages"] = [
+                p for p in data.get("packages", []) if p.get("enabled", True)
+            ]
+            PACKAGES_CACHE["mtime"] = mtime
+    except Exception as exception:
+        logger.error(f"Failed to load traffic_packages.json: {exception}")
+    return PACKAGES_CACHE["packages"]
+
+
+def plan_price_rub(devices: int, duration: int) -> float | None:
+    for plan in load_plans().get("plans", []):
+        if plan.get("devices") == devices:
+            price = (plan.get("prices") or {}).get("RUB", {}).get(str(duration))
+            return float(price) if price is not None else None
+    return None
 
 
 def panel_hosts() -> list[str]:
@@ -457,6 +645,41 @@ async def client_stats(tg_id: int) -> dict | None:
     return merged
 
 
+async def create_cardlink_bill(amount_rub: float, title: str) -> tuple[str | None, str | None]:
+    if not CARDLINK_SHOP_ID or not CARDLINK_API_TOKEN:
+        logger.error("Cardlink credentials are not configured for the cabinet.")
+        return None, None
+    session = await get_session()
+    payload = {
+        "amount": f"{amount_rub:g}",
+        "shop_id": CARDLINK_SHOP_ID,
+        "order_id": str(uuid.uuid4()),
+        "name": title,
+        "description": title,
+        "currency_in": "RUB",
+        "ttl": 3600,
+        "success_url": f"https://t.me/{BOT_USERNAME}",
+        "fail_url": f"https://t.me/{BOT_USERNAME}",
+    }
+    try:
+        async with session.post(
+            f"{CARDLINK_BASE_URL}/bill/create",
+            json=payload,
+            headers={
+                "Authorization": f"Bearer {CARDLINK_API_TOKEN}",
+                "Accept": "application/json",
+            },
+        ) as response:
+            body = await response.json()
+            if response.status != 200 or not body.get("success"):
+                logger.error(f"Cardlink bill creation failed: {response.status} {body}")
+                return None, None
+            return body.get("bill_id"), body.get("link_page_url") or body.get("link_url")
+    except Exception as exception:
+        logger.error(f"Cardlink bill creation error: {exception}")
+        return None, None
+
+
 def validate_init_data(init_data: str) -> dict | None:
     """Validate Telegram WebApp initData, return user dict or None."""
     if not BOT_TOKEN:
@@ -512,14 +735,74 @@ def fmt_activity(last_online: int) -> str:
     return f"{hours // 24} дн назад"
 
 
+def pack_subscription(
+    state: str, is_extend: bool, tg_id: int, devices: int, duration: int, price: float
+) -> str:
+    return (
+        f"subscription:{state}:{1 if is_extend else 0}:0:"
+        f"{tg_id}:{devices}:{duration}:{price}"
+    )
+
+
+def buy_button(vpn_id: str, kind: str, item: int, label: str, price: float) -> str:
+    return (
+        f'<form method="post" action="/cabinet/buy">'
+        f'<input type="hidden" name="vpn_id" value="{vpn_id}">'
+        f'<input type="hidden" name="kind" value="{kind}">'
+        f'<input type="hidden" name="item" value="{item}">'
+        f'<button class="buy" type="submit">{label}'
+        f'<span class="price">{price:g} ₽</span></button></form>'
+    )
+
+
+def history_html(tg_id: int) -> str:
+    rows = get_payment_history(tg_id)
+    if not rows:
+        return '<div class="muted">Платежей пока не было.</div>'
+    icons = {"completed": "✅", "canceled": "❌", "refunded": "↩️"}
+    lines = []
+    for _payment_id, subscription, status, created_at in rows:
+        parts = (subscription or "").split(":")
+        state = parts[1] if len(parts) > 1 else ""
+        duration = parts[6] if len(parts) > 6 else ""
+        price = parts[7] if len(parts) > 7 else "—"
+        try:
+            when = time.strftime("%d.%m.%Y", time.strptime(created_at[:19], "%Y-%m-%d %H:%M:%S"))
+        except Exception:
+            when = str(created_at)[:10]
+        if state == "traffic":
+            product = f"Трафик +{duration} ГБ"
+        elif state == "balance":
+            product = f"Пополнение баланса"
+        else:
+            product = f"Подписка {duration} дн"
+        icon = icons.get(status, "⏳")
+        lines.append(
+            f'<div class="row"><span>{icon} {product}</span>'
+            f'<span class="when">{when}</span>'
+            f'<span class="sum">{price} ₽</span></div>'
+        )
+    return "".join(lines)
+
+
 def render_cabinet_html(
-    name: str, stats: dict, vpn_id: str, bot_username: str, webapp: bool
+    tg_id: int,
+    name: str,
+    stats: dict | None,
+    vpn_id: str,
+    bot_username: str,
+    webapp: bool,
 ) -> str:
     if not stats:
         return PAGE_NO_SUB.substitute(
             message="Активная подписка не найдена. Оформите её в боте — это займёт минуту.",
             bot_username=bot_username,
         )
+
+    plans = load_plans()
+    durations = plans.get("durations", [])
+    devices = (plans.get("plans") or [{}])[0].get("devices", 5)
+    packages = load_traffic_packages()
 
     now_ms = int(time.time() * 1000)
     expiry_ms = stats.get("expiry_time", 0)
@@ -558,6 +841,33 @@ def render_cabinet_html(
     activity = fmt_activity(stats.get("last_online", 0))
     sub_link = subscription_url(vpn_id)
 
+    balance = get_balance_kopeks(tg_id) / 100
+    ref_count, ref_earned = get_referral_stats(tg_id)
+    ref_link = f"https://t.me/{bot_username}?start={tg_id}"
+
+    renew_title = "Продлить подписку" if active else "Восстановить подписку"
+    renew_hint = (
+        "Продление добавит дни к текущей дате окончания."
+        if active
+        else "Оплатите тариф, чтобы снова получить доступ."
+    )
+    renew_buttons = []
+    for duration in durations:
+        price = plan_price_rub(devices, duration)
+        if price is None:
+            continue
+        renew_buttons.append(
+            buy_button(vpn_id, "renew", duration, f"📅 {duration} дн", price)
+        )
+
+    traffic_buttons = []
+    for package in packages:
+        traffic_buttons.append(
+            buy_button(
+                vpn_id, "traffic", package["gb"], f"📶 +{package['gb']} ГБ", package["rub"]
+            )
+        )
+
     page = PAGE.substitute(
         zone_color=zone_color,
         zone_label=zone_label,
@@ -570,10 +880,18 @@ def render_cabinet_html(
         activity=activity,
         days_left=days_left,
         total_used=fmt_gb(used),
+        balance=f"{balance:g}",
         sub_link=sub_link,
-        extend_url=f"https://t.me/{bot_username}",
+        renew_title=renew_title,
+        renew_hint=renew_hint,
+        renew_buttons="".join(renew_buttons),
+        traffic_buttons="".join(traffic_buttons),
+        ref_link=ref_link,
+        ref_count=ref_count,
+        ref_earned=f"{ref_earned:g}",
+        history_rows=history_html(tg_id),
         bot_username=bot_username,
-        qr_script=QR_SCRIPT.substitute(sub_link=sub_link),
+        qr_script=QR_SCRIPT.substitute(sub_link=sub_link, ref_link=ref_link),
     )
     if webapp:
         page = page.replace("</body>", WEBAPP_SCRIPT + "\n</body>")
@@ -603,10 +921,10 @@ async def handle_user_page(request: web.Request) -> web.Response:
             ),
             content_type="text/html",
         )
-    tg_id, first_name, _username = user
+    tg_id, first_name, _username, _vpn_id = user
     stats = await client_stats(tg_id)
     return web.Response(
-        text=render_cabinet_html(first_name, stats, vpn_id, bot_username, webapp=False),
+        text=render_cabinet_html(tg_id, first_name, stats, vpn_id, bot_username, webapp=False),
         content_type="text/html",
     )
 
@@ -662,7 +980,79 @@ async def handle_mini_app(request: web.Request) -> web.Response:
     tg_id, first_name, _username, vpn_id = row
     stats = await client_stats(tg_id)
     return web.Response(
-        text=render_cabinet_html(first_name, stats, vpn_id, bot_username, webapp=True),
+        text=render_cabinet_html(tg_id, first_name, stats, vpn_id, bot_username, webapp=True),
+        content_type="text/html",
+    )
+
+
+async def handle_buy(request: web.Request) -> web.Response:
+    bot_username = await resolve_bot_username()
+    try:
+        form = await request.post()
+        vpn_id = str(form.get("vpn_id", "")).strip()
+        kind = str(form.get("kind", ""))
+        item = int(form.get("item", "0"))
+    except Exception:
+        return web.Response(status=400, text="Bad request")
+
+    user = find_user_by_vpn_id(vpn_id)
+    if not user or item <= 0:
+        return web.Response(
+            text=PAGE_NO_SUB.substitute(
+                message="Пользователь не найден. Откройте кабинет из профиля бота.",
+                bot_username=bot_username,
+            ),
+            content_type="text/html",
+        )
+    tg_id, _first_name, _username, _vpn_id = user
+
+    if kind == "renew":
+        plans = load_plans()
+        devices = (plans.get("plans") or [{}])[0].get("devices", 5)
+        price = plan_price_rub(devices, item)
+        if price is None:
+            return web.Response(status=400, text="Unknown tariff")
+        has_subscription = await client_stats(tg_id) is not None
+        title = f"SafeSurf: {'продление' if has_subscription else 'подписка'} {item} дн"
+        packed = pack_subscription(
+            "pay_cardlink", is_extend=has_subscription, tg_id=tg_id,
+            devices=devices, duration=item, price=price,
+        )
+    elif kind == "traffic":
+        package = next((p for p in load_traffic_packages() if p["gb"] == item), None)
+        if not package:
+            return web.Response(status=400, text="Unknown package")
+        price = float(package["rub"])
+        title = f"SafeSurf: трафик +{item} ГБ"
+        packed = pack_subscription(
+            "traffic", is_extend=True, tg_id=tg_id, devices=0, duration=item, price=price
+        )
+    else:
+        return web.Response(status=400, text="Unknown product")
+
+    bill_id, pay_url = await create_cardlink_bill(price, title)
+    if not bill_id or not pay_url:
+        return web.Response(
+            text=PAGE_NO_SUB.substitute(
+                message="Не удалось создать счёт на оплату. Попробуйте позже или оплатите через бота.",
+                bot_username=bot_username,
+            ),
+            content_type="text/html",
+        )
+
+    db_execute(
+        "INSERT OR IGNORE INTO transactions "
+        "(tg_id, payment_id, subscription, status, created_at, updated_at) "
+        "VALUES (?, ?, ?, 'pending', datetime('now'), datetime('now'))",
+        (tg_id, f"cardlink:{bill_id}", packed),
+    )
+    logger.info(f"[cabinet] Bill {bill_id} created for user {tg_id}: {kind} {item}")
+
+    return web.Response(
+        text=PAGE_PAY.substitute(
+            message=f"Счёт на <b>{price:g} ₽</b> создан.<br>{title}.",
+            pay_url=pay_url,
+        ),
         content_type="text/html",
     )
 
@@ -678,6 +1068,7 @@ def main() -> None:
     app.router.add_get("/u/{vpn_id}", handle_user_page)
     app.router.add_get("/app", handle_mini_app)
     app.router.add_post("/app", handle_mini_app)
+    app.router.add_post("/buy", handle_buy)
 
     port = int(os.environ.get("CABINET_PORT", "8090"))
     logger.info(f"SafeSurf cabinet starting on 127.0.0.1:{port} (db: {DB_PATH})")
