@@ -21,6 +21,7 @@ from app.bot.utils import commands
 from app.bot.utils.constants import (
     BOT_STARTED_TAG,
     BOT_STOPPED_TAG,
+    DB_FORMAT,
     DEFAULT_LANGUAGE,
     I18N_DOMAIN,
     TELEGRAM_WEBHOOK,
