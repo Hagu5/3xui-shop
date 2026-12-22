@@ -11,7 +11,7 @@ from app.bot.routers.main_menu.handler import redirect_to_main_menu
 from app.config import Config
 from app.db.models import User
 
-from ..middlewares.gating import RULES_KEY_TEMPLATE
+from app.bot.utils.constants import RULES_KEY_TEMPLATE
 
 logger = logging.getLogger(__name__)
 router = Router(name=__name__)

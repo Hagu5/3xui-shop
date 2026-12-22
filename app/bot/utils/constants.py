@@ -126,3 +126,5 @@ class ReferrerRewardLevel(Enum):
 
 
 # endregion
+
+RULES_KEY_TEMPLATE = "safesurf:rules_accepted:{tg_id}"

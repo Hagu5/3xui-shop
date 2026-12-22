@@ -8,6 +8,7 @@ from aiogram.utils.i18n import gettext as _
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from redis.asyncio.client import Redis
 
+from app.bot.utils.constants import RULES_KEY_TEMPLATE
 from app.config import Config
 
 logger = logging.getLogger(__name__)
@@ -76,8 +77,6 @@ class ChannelSubscriptionMiddleware(BaseMiddleware):
         self._cache[tg_user.id] = time.time() + 3600
         return await handler(event, data)
 
-
-RULES_KEY_TEMPLATE = "safesurf:rules_accepted:{tg_id}"
 
 
 class RulesMiddleware(BaseMiddleware):
