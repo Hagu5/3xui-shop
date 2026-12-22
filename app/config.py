@@ -74,6 +74,10 @@ class BotConfig:
     NOTIFY_LIFECYCLE: bool
     SETUP_COMMANDS: bool
     CABINET_URL: str | None
+    CHANNEL_ID: str
+    REQUIRED_SUBSCRIPTION: bool
+    RULES_REQUIRED: bool
+    RULES_TEXT: str
 
 
 @dataclass
@@ -286,21 +290,23 @@ def load_config() -> Config:
         payment_stars_enabled = True
 
     referrer_reward_type = env.str(
+        "SHOP_REFERRER_REWARD_TYPE",
+        default=None,
+        validate=OneOf(
+            [reward_type.value for reward_type in ReferrerRewardType],
+            error="SHOP_REFERRER_REWARD_TYPE must be one of: {choices}",
+        ),
+    ) or env.str(
         "SHOP_REFERRED_REWARD_TYPE",
         default=DEFAULT_SHOP_REFERRER_REWARD_TYPE,
         validate=OneOf(
             [reward_type.value for reward_type in ReferrerRewardType],
-            error="SHOP_REFERRER_REWARD_TYPE must be one of: {choices}",
+            error="SHOP_REFERRED_REWARD_TYPE must be one of: {choices}",
         ),
     )
     referrer_reward_enabled = env.bool(
         "SHOP_REFERRER_REWARD_ENABLED", default=DEFAULT_SHOP_REFERRER_REWARD_ENABLED
     )
-    if referrer_reward_type != ReferrerRewardType.DAYS.value:
-        logger.error(
-            "Only 'days' option is now available for SHOP_REFERRER_REWARD_TYPE. Referrer reward disabled."
-        )
-        referrer_reward_enabled = False
 
     bot_domain = env.str("BOT_DOMAIN", default=None)
 
@@ -317,6 +323,10 @@ def load_config() -> Config:
             NOTIFY_LIFECYCLE=env.bool("BOT_NOTIFY_LIFECYCLE", default=False),
             SETUP_COMMANDS=env.bool("BOT_SETUP_COMMANDS", default=False),
             CABINET_URL=env.str("BOT_CABINET_URL", default=None),
+            CHANNEL_ID=env.str("BOT_CHANNEL_ID", default=""),
+            REQUIRED_SUBSCRIPTION=env.bool("CHANNEL_REQUIRED_SUB", default=False),
+            RULES_REQUIRED=env.bool("RULES_REQUIRED", default=False),
+            RULES_TEXT=env.str("RULES_TEXT", default=""),
         ),
         shop=ShopConfig(
             EMAIL=env.str("SHOP_EMAIL", default=DEFAULT_SHOP_EMAIL),
