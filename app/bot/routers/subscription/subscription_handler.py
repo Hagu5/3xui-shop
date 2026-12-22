@@ -86,11 +86,16 @@ async def callback_subscription_extend(
 
     current_devices = await services.vpn.get_limit_ip(user=user, client=client)
     if not services.plan.get_plan(current_devices):
-        await services.notification.show_popup(
-            callback=callback,
-            text=_("subscription:popup:error_fetching_plan"),
-        )
-        return
+        # Legacy plan (e.g. old devices count) is gone from the config:
+        # fall back to the current tariff so the user can still renew.
+        available = services.plan.get_all_plans()
+        if not available:
+            await services.notification.show_popup(
+                callback=callback,
+                text=_("subscription:popup:error_fetching_plan"),
+            )
+            return
+        current_devices = available[0].devices
 
     callback_data.devices = current_devices
     callback_data.state = NavSubscription.DURATION
