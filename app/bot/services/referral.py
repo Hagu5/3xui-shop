@@ -157,6 +157,7 @@ class ReferralService:
             )
             return True, f"paid:{request.user_tg_id}:{request.amount}"
 
+    async def is_referred_trial_available(self, user: User) -> bool:
         is_first_check_ok = (
             self.config.shop.REFERRED_TRIAL_ENABLED
             and not user.server_id
@@ -168,7 +169,7 @@ class ReferralService:
         async with self.session_factory() as session:
             referral = await Referral.get_referral(session, user.tg_id)
 
-        return referral and not referral.referred_rewarded_at
+        return bool(referral and not referral.referred_rewarded_at)
 
     async def reward_referred_user(self, user: User, days_count: int) -> bool:
         if not await self.is_referred_trial_available(user=user):
