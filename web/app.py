@@ -48,140 +48,219 @@ PAGE = Template("""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SafeSurf — Личный кабинет</title>
 <style>
+  @property --border-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
   :root {
     --bg: #0a0f1a;
-    --card: rgba(15, 23, 42, 0.72);
-    --card-border: rgba(148, 163, 184, 0.12);
+    --surface: rgba(15, 23, 42, 0.70);
+    --surface-solid: rgba(10, 15, 26, 0.92);
+    --border: rgba(51, 65, 85, 0.40);
+    --border-strong: rgba(51, 65, 85, 0.60);
     --text: #f1f5f9;
     --muted: #94a3b8;
     --accent: #3b82f6;
-    --green: #22c55e;
-    --amber: #f59e0b;
-    --red: #ef4444;
+    --accent-2: #60a5fa;
+    --success: #22c55e;
+    --urgent: #FFB800;
+    --critical: #FF3B5C;
+    --radius: 20px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scrollbar-width: thin; scrollbar-color: rgba(51,65,85,.6) transparent; }
   body {
-    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), var(--bg);
+    background: var(--bg);
     color: var(--text);
     font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     min-height: 100vh;
     display: flex; justify-content: center;
-    padding: 20px 14px 40px;
+    padding: 24px 14px 48px;
+    overflow-x: hidden;
   }
+
+  /* Aurora background — drifting blurred blobs (Bedolaga Cabinet style) */
+  .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .aurora i {
+    position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45;
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  .aurora i:nth-child(1) { width: 55vw; height: 55vw; left: -18vw; top: -22vw;
+    background: radial-gradient(circle, rgba(37,99,235,.55), transparent 65%); }
+  .aurora i:nth-child(2) { width: 48vw; height: 48vw; right: -16vw; top: -10vw;
+    background: radial-gradient(circle, rgba(124,58,237,.35), transparent 65%);
+    animation-delay: -8s; animation-duration: 26s; }
+  .aurora i:nth-child(3) { width: 50vw; height: 50vw; left: 8vw; bottom: -28vw;
+    background: radial-gradient(circle, rgba(34,197,94,.22), transparent 65%);
+    animation-delay: -14s; animation-duration: 30s; }
+  @keyframes drift {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(6vw, 4vw) scale(1.12); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aurora i, .hero-border { animation: none !important; }
+  }
+
   .wrap { width: 100%; max-width: 460px; }
-  .head { text-align: center; margin: 10px 0 18px; }
+  .head { text-align: center; margin: 12px 0 22px; }
   .logo {
-    font-size: 30px; font-weight: 800; letter-spacing: .5px;
-    background: linear-gradient(90deg, #60a5fa, #22c55e);
+    font-size: 32px; font-weight: 800; letter-spacing: -.02em;
+    background: linear-gradient(90deg, #60a5fa, #22c55e, #60a5fa);
+    background-size: 200% auto;
     -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: logo-shine 6s linear infinite;
   }
-  .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  @keyframes logo-shine { to { background-position: 200% center; } }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 5px; letter-spacing: .04em; }
 
   .card {
     position: relative;
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-radius: 24px;
-    padding: 24px 22px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 20px;
     margin-bottom: 16px;
-    backdrop-filter: blur(12px);
-    box-shadow: 0 4px 24px rgba(0,0,0,.35);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
   }
-  .zone-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: $zone_color; }
+
+  /* Hero subscription card with rotating gradient border */
+  .hero-border {
+    border-radius: 24px; padding: 1.5px; margin-bottom: 16px;
+    background: conic-gradient(
+      from var(--border-angle),
+      $zone_color 0%, rgba(51,65,85,.35) 28%, rgba(51,65,85,.35) 72%, $zone_color 100%
+    );
+    animation: border-rotate 5s linear infinite;
+  }
+  @keyframes border-rotate { to { --border-angle: 360deg; } }
+  .hero-inner {
+    background: var(--surface-solid);
+    border-radius: 22.5px;
+    padding: 24px 22px;
+  }
+
+  .zone-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: $zone_color;
+    box-shadow: 0 0 10px $zone_color; }
   .zone-label {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    font-size: 11px; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: $zone_color;
   }
   .badge {
     margin-left: auto;
     font-family: ui-monospace, Menlo, monospace;
-    font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-    border: 1px solid rgba(59,130,246,.3); color: #60a5fa;
-    background: rgba(59,130,246,.1);
-    padding: 3px 8px; border-radius: 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: .10em; text-transform: uppercase;
+    border: 1px solid rgba(96,165,250,.35); color: var(--accent-2);
+    background: rgba(59,130,246,.12);
+    padding: 4px 10px; border-radius: 999px;
   }
   .card-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
   .big {
-    font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1;
-    color: $zone_color; margin: 10px 0 2px;
+    font-size: 46px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05;
+    color: $zone_color; margin: 12px 0 4px;
+    text-shadow: 0 0 30px rgba(0,0,0,.4);
   }
-  .big small { font-size: 18px; font-weight: 600; color: var(--muted); }
-  .muted { color: var(--muted); font-size: 13px; }
+  .big small { font-size: 19px; font-weight: 600; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 
-  .bar { height: 8px; border-radius: 999px; background: rgba(148,163,184,.15); overflow: hidden; margin-top: 14px; }
-  .bar > div { height: 100%; border-radius: 999px; background: $zone_color; width: $traffic_pct%; transition: width .6s ease; }
+  .bar { height: 9px; border-radius: 999px; background: rgba(51,65,85,.4);
+    overflow: hidden; margin-top: 16px; }
+  .bar > div { height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, $zone_color, $zone_color 70%, rgba(255,255,255,.25));
+    box-shadow: 0 0 12px $zone_color;
+    width: $traffic_pct%; transition: width .7s cubic-bezier(.22,1,.36,1); }
 
-  .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 8px; flex-wrap: wrap; }
+  .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 8px; flex-wrap: wrap; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
     font-size: 12.5px; color: var(--text);
-    background: rgba(148,163,184,.1);
-    border: 1px solid var(--card-border);
-    padding: 6px 12px; border-radius: 999px;
+    background: rgba(30, 41, 59, .60);
+    border: 1px solid var(--border);
+    padding: 7px 13px; border-radius: 999px;
   }
   .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-  .mini { padding: 14px 12px; border-radius: 20px; margin-bottom: 0; }
-  .mini .k { font-size: 11px; color: var(--muted); }
-  .mini .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  .mini { padding: 15px 12px; border-radius: 18px; margin-bottom: 0; }
+  .mini .k { font-size: 11px; color: var(--muted); letter-spacing: .03em; }
+  .mini .v { font-size: 17px; font-weight: 800; margin-top: 5px; letter-spacing: -.02em; }
 
-  .linkrow { display: flex; gap: 8px; margin-top: 12px; }
+  .linkrow { display: flex; gap: 8px; margin-top: 14px; }
   input.field {
     flex: 1; min-width: 0;
-    background: rgba(10,15,26,.8); border: 1px solid var(--card-border);
-    color: var(--text); border-radius: 12px; padding: 11px 12px; font-size: 12.5px;
+    background: rgba(10,15,26,.85); border: 1px solid var(--border-strong);
+    color: var(--text); border-radius: 14px; padding: 12px 13px; font-size: 13px;
+    transition: border-color .2s ease, box-shadow .2s ease;
   }
+  input.field:focus { outline: none; border-color: rgba(96,165,250,.6);
+    box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
   button.act {
-    border: none; border-radius: 12px; padding: 11px 16px;
+    border: none; border-radius: 14px; padding: 12px 18px;
     font-size: 13.5px; font-weight: 700; cursor: pointer;
-    background: var(--accent); color: #fff; white-space: nowrap;
+    background: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa);
+    color: #fff; white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(37,99,235,.35);
+    transition: transform .15s ease, filter .15s ease;
   }
-  #qr { display: flex; justify-content: center; padding: 16px 0 6px; }
-  #qr img, #qr canvas { border-radius: 16px; }
-  .apps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .apps a {
-    background: rgba(148,163,184,.08); border: 1px solid var(--card-border);
-    color: #93c5fd; text-decoration: none; font-size: 12.5px;
-    padding: 7px 12px; border-radius: 999px;
-  }
+  button.act:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  button.act:active { transform: scale(.97); }
 
-  .buy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #qr { display: flex; justify-content: center; padding: 18px 0 8px; }
+  #qr img, #qr canvas { border-radius: 18px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .apps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .apps a {
+    background: rgba(30, 41, 59, .55); border: 1px solid var(--border);
+    color: var(--accent-2); text-decoration: none; font-size: 12.5px;
+    padding: 8px 14px; border-radius: 999px;
+    transition: border-color .2s ease, background .2s ease;
+  }
+  .apps a:hover { border-color: rgba(96,165,250,.5); background: rgba(59,130,246,.15); }
+
+  .buy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
   button.buy {
-    border: 1px solid var(--card-border); border-radius: 16px;
-    background: rgba(148,163,184,.07); color: var(--text);
-    padding: 13px 8px; font-size: 13.5px; font-weight: 700; cursor: pointer;
-    transition: background .15s ease, border-color .15s ease;
+    width: 100%;
+    border: 1px solid var(--border-strong); border-radius: 16px;
+    background: rgba(30, 41, 59, .55); color: var(--text);
+    padding: 14px 8px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
   }
-  button.buy:hover { background: rgba(59,130,246,.15); border-color: rgba(59,130,246,.4); }
-  button.buy .price { display: block; color: var(--muted); font-weight: 600; font-size: 12px; margin-top: 3px; }
+  button.buy:hover {
+    border-color: rgba(96,165,250,.55); background: rgba(59,130,246,.16);
+    transform: translateY(-1px); box-shadow: 0 8px 24px rgba(37,99,235,.25);
+  }
+  button.buy:active { transform: scale(.97); }
+  button.buy .price { display: block; color: var(--muted); font-weight: 600; font-size: 12px; margin-top: 4px; }
   button.buy.primary {
-    background: linear-gradient(90deg, #2563eb, #3b82f6); border: none; color: #fff;
-    box-shadow: 0 8px 24px rgba(37,99,235,.35);
+    background: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa);
+    border: none; color: #fff;
+    box-shadow: 0 8px 24px rgba(37,99,235,.4);
   }
-  button.buy.primary .price { color: rgba(255,255,255,.8); }
+  button.buy.primary .price { color: rgba(255,255,255,.85); }
+  form { margin: 0; }
 
   .hist { margin-top: 12px; }
   .hist .row {
-    display: flex; justify-content: space-between; gap: 8px;
-    padding: 9px 2px; border-bottom: 1px solid rgba(148,163,184,.08);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 10px 2px; border-bottom: 1px solid rgba(51,65,85,.35);
     font-size: 12.5px;
   }
   .hist .row:last-child { border-bottom: none; }
   .hist .when { color: var(--muted); white-space: nowrap; }
   .hist .sum { font-weight: 700; white-space: nowrap; }
+  .hist a { color: var(--accent-2); text-decoration: none; }
+  .hist a:hover { text-decoration: underline; }
 
-  .foot { text-align: center; margin-top: 16px; }
-  .foot a { color: #93c5fd; text-decoration: none; font-size: 13px; }
+  .foot { text-align: center; margin-top: 20px; }
+  .foot a { color: var(--accent-2); text-decoration: none; font-size: 13px; }
   .section-label {
     font-family: ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 700;
-    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
-    margin: 0 0 4px 6px;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 6px 8px;
   }
-  .ref-stats { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .ref-stats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
+<div class="aurora"><i></i><i></i><i></i></div>
 <div class="wrap">
   <div class="head">
     <div class="logo">SafeSurf</div>
@@ -189,7 +268,7 @@ PAGE = Template("""<!DOCTYPE html>
   </div>
 
   <div class="section-label">Подписка</div>
-  <div class="card">
+  <div class="hero-border"><div class="hero-inner">
     <div class="zone-row">
       <div class="dot"></div>
       <span class="zone-label">$zone_label</span>
@@ -204,7 +283,7 @@ PAGE = Template("""<!DOCTYPE html>
       <span class="pill">📱 Устройства: $devices_text</span>
       <span class="pill">🟢 $activity</span>
     </div>
-  </div>
+  </div></div>
 
   <div class="grid3">
     <div class="card mini">
@@ -307,30 +386,49 @@ PAGE_PAY = Template("""<!DOCTYPE html>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
-    color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #0a0f1a; color: #f1f5f9; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
     padding: 20px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    overflow-x: hidden;
   }
+  .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .aurora i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45;
+    animation: drift 22s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { width: 55vw; height: 55vw; left: -18vw; top: -22vw;
+    background: radial-gradient(circle, rgba(37,99,235,.55), transparent 65%); }
+  .aurora i:nth-child(2) { width: 48vw; height: 48vw; right: -16vw; top: -10vw;
+    background: radial-gradient(circle, rgba(124,58,237,.35), transparent 65%);
+    animation-delay: -8s; }
+  @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(6vw,4vw) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .aurora i { animation: none !important; } }
   .card {
-    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
-    border-radius: 24px; padding: 30px 26px; max-width: 420px; width: 100%;
-    text-align: center; backdrop-filter: blur(12px);
+    background: rgba(15,23,42,.72); border: 1px solid rgba(51,65,85,.4);
+    border-radius: 20px; padding: 30px 26px; max-width: 420px; width: 100%;
+    text-align: center; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
   }
   .logo {
-    font-size: 28px; font-weight: 800;
-    background: linear-gradient(90deg,#60a5fa,#22c55e);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-size: 30px; font-weight: 800; letter-spacing: -.02em;
+    background: linear-gradient(90deg, #60a5fa, #22c55e, #60a5fa);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shine 6s linear infinite;
   }
-  p { color:#94a3b8; margin:14px 0 22px; line-height:1.55; font-size:14.5px; }
-  a.btn {
-    display:block; background:linear-gradient(90deg,#2563eb,#3b82f6); color:#fff;
-    font-weight:700; text-decoration:none; padding:15px; border-radius:16px; font-size:16px;
-    box-shadow:0 8px 24px rgba(37,99,235,.35);
+  @keyframes shine { to { background-position: 200% center; } }
+  p { color: #94a3b8; margin: 16px 0 24px; line-height: 1.6; font-size: 14.5px; }
+  a.btn, button.act {
+    display: block; width: 100%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa); color: #fff;
+    font-weight: 700; text-decoration: none; padding: 15px; border-radius: 14px; font-size: 16px;
+    box-shadow: 0 8px 24px rgba(37,99,235,.4);
+    transition: transform .15s ease, filter .15s ease;
   }
-  .muted { color:#64748b; font-size:12px; margin-top:16px; }
+  a.btn:hover, button.act:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .muted { color: #64748b; font-size: 12px; margin-top: 16px; }
 </style>
 </head>
 <body>
+  <div class="aurora"><i></i><i></i></div>
   <div class="card">
     <div class="logo">SafeSurf</div>
     <p>$message</p>
@@ -350,35 +448,55 @@ PAGE_TICKET = Template("""<!DOCTYPE html>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
-    color: #f1f5f9; min-height: 100vh; display: flex; justify-content: center;
-    padding: 20px 14px 40px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #0a0f1a; color: #f1f5f9; min-height: 100vh;
+    display: flex; justify-content: center;
+    padding: 24px 14px 48px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    overflow-x: hidden;
   }
+  .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .aurora i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45;
+    animation: drift 22s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { width: 55vw; height: 55vw; left: -18vw; top: -22vw;
+    background: radial-gradient(circle, rgba(37,99,235,.55), transparent 65%); }
+  .aurora i:nth-child(2) { width: 48vw; height: 48vw; right: -16vw; top: -10vw;
+    background: radial-gradient(circle, rgba(124,58,237,.35), transparent 65%);
+    animation-delay: -8s; }
+  @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(6vw,4vw) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .aurora i { animation: none !important; } }
   .wrap { width: 100%; max-width: 460px; }
   .card {
-    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
-    border-radius: 24px; padding: 22px 20px; margin-bottom: 16px; backdrop-filter: blur(12px);
+    background: rgba(15,23,42,.72); border: 1px solid rgba(51,65,85,.4);
+    border-radius: 20px; padding: 24px 22px; backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
   }
-  h1 { font-size: 18px; margin-bottom: 14px; }
-  .msg { margin-bottom: 12px; }
-  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #60a5fa; margin-bottom: 3px; }
+  h1 { font-size: 19px; letter-spacing: -.01em; margin-bottom: 16px; }
+  .msg { margin-bottom: 14px; }
+  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #60a5fa; margin-bottom: 4px; }
   .msg.user .who { color: #22c55e; }
-  .msg .body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
-  .muted { color: #94a3b8; font-size: 13px; }
-  form { margin-top: 6px; }
+  .msg .body { font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+  .muted { color: #94a3b8; font-size: 13px; line-height: 1.5; }
+  form { margin-top: 8px; }
   input.field {
-    width: 100%; background: rgba(10,15,26,.8); border: 1px solid rgba(148,163,184,.12);
-    color: #f1f5f9; border-radius: 12px; padding: 12px; font-size: 14px; margin-bottom: 10px;
+    width: 100%; background: rgba(10,15,26,.85); border: 1px solid rgba(51,65,85,.6);
+    color: #f1f5f9; border-radius: 14px; padding: 13px 14px; font-size: 14px; margin-bottom: 10px;
+    transition: border-color .2s ease, box-shadow .2s ease;
   }
+  input.field:focus { outline: none; border-color: rgba(96,165,250,.6);
+    box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
   button.act {
-    width: 100%; border: none; border-radius: 12px; padding: 13px;
-    font-size: 15px; font-weight: 700; cursor: pointer;
-    background: linear-gradient(90deg,#2563eb,#3b82f6); color: #fff;
+    width: 100%; border: none; border-radius: 14px; padding: 14px; cursor: pointer;
+    font-size: 15px; font-weight: 700;
+    background: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa); color: #fff;
+    box-shadow: 0 8px 24px rgba(37,99,235,.4);
+    transition: transform .15s ease, filter .15s ease;
   }
-  a.back { display: inline-block; color: #93c5fd; text-decoration: none; font-size: 13px; margin-top: 14px; }
+  button.act:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  a.back { display: inline-block; color: #60a5fa; text-decoration: none; font-size: 13px; margin-top: 16px; }
 </style>
 </head>
 <body>
+<div class="aurora"><i></i><i></i></div>
 <div class="wrap">
   <div class="card">
     <h1>🎫 Обращение #$ticket_id $status_icon</h1>
@@ -398,30 +516,51 @@ PAGE_NO_SUB = Template("""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SafeSurf</title>
 <style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
-    color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #0a0f1a; color: #f1f5f9; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
     padding: 20px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    overflow-x: hidden;
   }
+  .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .aurora i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45;
+    animation: drift 22s ease-in-out infinite alternate; }
+  .aurora i:nth-child(1) { width: 55vw; height: 55vw; left: -18vw; top: -22vw;
+    background: radial-gradient(circle, rgba(37,99,235,.55), transparent 65%); }
+  .aurora i:nth-child(2) { width: 48vw; height: 48vw; right: -16vw; top: -10vw;
+    background: radial-gradient(circle, rgba(124,58,237,.35), transparent 65%);
+    animation-delay: -8s; }
+  @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(6vw,4vw) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .aurora i { animation: none !important; } }
   .card {
-    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
-    border-radius: 24px; padding: 30px 26px; max-width: 420px; width: 100%;
-    text-align: center; backdrop-filter: blur(12px);
+    background: rgba(15,23,42,.72); border: 1px solid rgba(51,65,85,.4);
+    border-radius: 20px; padding: 30px 26px; max-width: 420px; width: 100%;
+    text-align: center; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
   }
   .logo {
-    font-size: 30px; font-weight: 800;
-    background: linear-gradient(90deg,#60a5fa,#22c55e);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-size: 30px; font-weight: 800; letter-spacing: -.02em;
+    background: linear-gradient(90deg, #60a5fa, #22c55e, #60a5fa);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: shine 6s linear infinite;
   }
-  p { color:#94a3b8; margin:16px 0 22px; line-height:1.55; font-size:14.5px; }
-  a.btn {
-    display:block; background:linear-gradient(90deg,#2563eb,#3b82f6); color:#fff;
-    font-weight:700; text-decoration:none; padding:14px; border-radius:16px; font-size:16px;
-    box-shadow:0 8px 24px rgba(37,99,235,.35);
+  @keyframes shine { to { background-position: 200% center; } }
+  p { color: #94a3b8; margin: 16px 0 24px; line-height: 1.6; font-size: 14.5px; }
+  a.btn, button.act {
+    display: block; width: 100%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #2563eb, #3b82f6 55%, #60a5fa); color: #fff;
+    font-weight: 700; text-decoration: none; padding: 15px; border-radius: 14px; font-size: 16px;
+    box-shadow: 0 8px 24px rgba(37,99,235,.4);
+    transition: transform .15s ease, filter .15s ease;
   }
+  a.btn:hover, button.act:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .muted { color: #64748b; font-size: 12px; margin-top: 16px; }
 </style>
 </head>
 <body>
+  <div class="aurora"><i></i><i></i></div>
   <div class="card">
     <div class="logo">SafeSurf</div>
     <p>$message</p>
@@ -1008,15 +1147,15 @@ def render_cabinet_html(
         if traffic_pct < 70:
             zone_color = "#22c55e"
         elif traffic_pct < 90:
-            zone_color = "#f59e0b"
+            zone_color = "#FFB800"
         else:
-            zone_color = "#ef4444"
+            zone_color = "#FF3B5C"
         zone_label = "Трафик"
         traffic_big = f"{traffic_pct}<small>%</small>"
         traffic_sub = f"{fmt_gb(used)} из {fmt_gb(total)}"
 
     if not active:
-        zone_color = "#ef4444"
+        zone_color = "#FF3B5C"
         zone_label = "Подписка истекла"
 
     status = "Активна" if active else "Истекла"
