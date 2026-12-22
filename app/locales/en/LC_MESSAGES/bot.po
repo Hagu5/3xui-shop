@@ -1560,3 +1560,30 @@ msgstr ""
 
 msgid "tickets:event:admin_replied"
 msgstr "✅ Admin {admin_id} replied in ticket #{ticket_id}."
+
+#: app/bot/routers/admin_tools/statistics_handler.py
+msgid "admin:statistics:text"
+msgstr ""
+"📊 <b>Statistics</b>\n"
+"\n"
+"👤 Users: <b>{users_total}</b> (24h: +{users_24h}, 7d: +{users_7d}, 30d: +{users_30d})\n"
+"🛍 Paid orders: <b>{orders_total}</b> (30d: {orders_30d})\n"
+"💰 Revenue: <b>{revenue_total} ₽</b> (30d: {revenue_30d} ₽, 24h: {revenue_24h} ₽)\n"
+"🎁 Trials: {trials_total} ({trial_conversion}% of all)\n"
+"💳 Paying users: {paid_users} (conversion {conversion}%)"
+
+#: app/bot/routers/admin_tools/user_handler.py
+msgid "admin:ban:usage"
+msgstr "Usage: /ban <tg_id> [reason]"
+
+msgid "admin:ban:usage_unban"
+msgstr "Usage: /unban <tg_id>"
+
+msgid "admin:ban:banned"
+msgstr "⛔️ User <code>{tg_id}</code> has been banned."
+
+msgid "admin:ban:unbanned"
+msgstr "✅ User <code>{tg_id}</code> has been unbanned."
+
+msgid "admin:ban:not_banned"
+msgstr "User <code>{tg_id}</code> is not blacklisted."

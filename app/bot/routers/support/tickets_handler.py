@@ -163,9 +163,11 @@ async def message_ticket_composed(
         reply_markup=admin_notification_keyboard(ticket.id),
     )
     await state.set_state(None)
+    builder = InlineKeyboardBuilder()
+    builder.row(back_to_main_menu_button())
     await message.answer(
         text=_("tickets:message:created").format(ticket_id=ticket.id),
-        reply_markup=back_to_main_menu_button(),
+        reply_markup=builder.as_markup(),
     )
 
 

@@ -1576,3 +1576,30 @@ msgstr ""
 
 msgid "tickets:event:admin_replied"
 msgstr "✅ Админ {admin_id} ответил в обращении #{ticket_id}."
+
+#: app/bot/routers/admin_tools/statistics_handler.py
+msgid "admin:statistics:text"
+msgstr ""
+"📊 <b>Статистика</b>\n"
+"\n"
+"👤 Пользователей: <b>{users_total}</b> (за 24ч: +{users_24h}, 7д: +{users_7d}, 30д: +{users_30d})\n"
+"🛍 Заказов оплачено: <b>{orders_total}</b> (за 30д: {orders_30d})\n"
+"💰 Выручка: <b>{revenue_total} ₽</b> (за 30д: {revenue_30d} ₽, за 24ч: {revenue_24h} ₽)\n"
+"🎁 Триалов: {trials_total} ({trial_conversion}% от всех)\n"
+"💳 Платящих пользователей: {paid_users} (конверсия {conversion}%)"
+
+#: app/bot/routers/admin_tools/user_handler.py
+msgid "admin:ban:usage"
+msgstr "Использование: /ban <tg_id> [причина]"
+
+msgid "admin:ban:usage_unban"
+msgstr "Использование: /unban <tg_id>"
+
+msgid "admin:ban:banned"
+msgstr "⛔️ Пользователь <code>{tg_id}</code> заблокирован."
+
+msgid "admin:ban:unbanned"
+msgstr "✅ Пользователь <code>{tg_id}</code> разблокирован."
+
+msgid "admin:ban:not_banned"
+msgstr "Пользователь <code>{tg_id}</code> не в чёрном списке."

@@ -26,7 +26,7 @@ from app.bot.utils.constants import (
     TELEGRAM_WEBHOOK,
 )
 from app.bot.utils.navigation import NavSubscription
-from app.config import DEFAULT_BOT_HOST, DEFAULT_LOCALES_DIR, Config, load_config
+from app.config import DEFAULT_BOT_HOST, DEFAULT_DATA_DIR, DEFAULT_LOCALES_DIR, Config, load_config
 from app.db.database import Database
 
 
@@ -106,6 +106,11 @@ async def on_startup(
     tasks.daily_report.start_scheduler(
         session_factory=db.session,
         notification_service=services.notification,
+    )
+    tasks.backup.start_scheduler(
+        bot=bot,
+        db_path=f"{DEFAULT_DATA_DIR}/{config.database.NAME}.{DB_FORMAT}",
+        dev_id=config.bot.DEV_ID,
     )
 
 

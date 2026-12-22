@@ -1,5 +1,6 @@
 from ._base import Base
 from .balance import Balance
+from .blacklist import Blacklist
 from .invite import Invite
 from .promocode import Promocode
 from .referral import Referral

@@ -7,7 +7,7 @@ from aiogram.types import TelegramObject
 from aiogram.types import User as TelegramUser
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.models import User
+from app.db.models import Blacklist, User
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,10 @@ class DBSessionMiddleware(BaseMiddleware):
                         language_code=tg_user.language_code,
                     )
                     logger.info(f"New user {user.tg_id} created.")
+
+                if await Blacklist.is_banned(session=session, tg_id=tg_user.id):
+                    logger.warning(f"Blacklisted user {tg_user.id} tried to use the bot.")
+                    return None
 
                 data["user"] = user
                 data["session"] = session
