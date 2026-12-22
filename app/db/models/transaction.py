@@ -72,6 +72,18 @@ class Transaction(Base):
         return query.scalars().all()
 
     @classmethod
+    async def get_by_suffix(
+        cls, session: AsyncSession, tg_id: int, suffix: str
+    ) -> list[Self]:
+        query = await session.execute(
+            select(Transaction).where(
+                Transaction.tg_id == tg_id,
+                Transaction.payment_id.endswith(suffix),
+            )
+        )
+        return query.scalars().all()
+
+    @classmethod
     async def create(cls, session: AsyncSession, payment_id: str, **kwargs: Any) -> Self | None:
         transaction = await Transaction.get_by_id(session=session, payment_id=payment_id)
 

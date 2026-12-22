@@ -55,6 +55,10 @@ def main_menu_keyboard(
             text=_("main_menu:button:traffic"),
             callback_data="traffic:main",
         ),
+        InlineKeyboardButton(
+            text=_("main_menu:button:balance"),
+            callback_data="balance:main",
+        ),
     )
     builder.row(
         InlineKeyboardButton(

@@ -136,8 +136,10 @@ def payment_method_keyboard(
     plan: Plan,
     callback_data: SubscriptionData,
     gateways: list[PaymentGateway],
+    balance_kopeks: int = 0,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    pay_payload = callback_data.pack()
     for gateway in gateways:
         price = plan.get_price(currency=gateway.currency, duration=callback_data.duration)
         if price is None:
@@ -148,6 +150,17 @@ def payment_method_keyboard(
             InlineKeyboardButton(
                 text=f"{gateway.name} | {price} {gateway.currency.symbol}",
                 callback_data=callback_data.pack(),
+            )
+        )
+
+    rub_price = plan.get_price(currency=Currency.RUB, duration=callback_data.duration)
+    if rub_price is not None and balance_kopeks >= int(round(rub_price * 100)):
+        builder.row(
+            InlineKeyboardButton(
+                text=_("balance:button:pay_with_balance").format(
+                    balance=f"{balance_kopeks / 100:g}"
+                ),
+                callback_data=f"balance:pay:{pay_payload}",
             )
         )
 

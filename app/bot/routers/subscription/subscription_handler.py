@@ -177,11 +177,13 @@ async def callback_duration_selected(
 ) -> None:
     logger.info(f"User {user.tg_id} selected duration: {callback_data.duration}")
     callback_data.state = NavSubscription.PAY
+    balance_kopeks = await services.balance.get_kopeks(user.tg_id)
     await callback.message.edit_text(
         text=_("subscription:message:payment_method"),
         reply_markup=payment_method_keyboard(
             plan=services.plan.get_plan(callback_data.devices),
             callback_data=callback_data,
             gateways=gateway_factory.get_gateways(),
+            balance_kopeks=balance_kopeks,
         ),
     )

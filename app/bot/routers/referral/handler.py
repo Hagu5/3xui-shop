@@ -18,7 +18,7 @@ from app.bot.utils.constants import (
 from app.bot.utils.formatting import format_subscription_period
 from app.bot.utils.navigation import NavMain, NavReferral
 from app.config import Config
-from app.db.models import Referral, ReferrerReward, User
+from app.db.models import Balance, Referral, ReferrerReward, User
 
 from .keyboard import referral_keyboard
 
@@ -98,6 +98,11 @@ async def generate_referral_summary_text(
             pending_rewards_count=pending_rewards_count,
         )
 
+    balance_kopeks = await Balance.get_kopeks(session=session, tg_id=user.tg_id)
+    text += _("referral:message:user_summary_balance").format(
+        balance=f"{balance_kopeks / 100:g}"
+    )
+
     return text
 
 
@@ -115,9 +120,7 @@ async def callback_referral(
 
     await state.update_data({PREVIOUS_CALLBACK_KEY: NavReferral.MAIN})
 
-    pending_sum = Decimal(0)
-    if config.shop.REFERRER_REWARD_ENABLED and config.shop.REFERRER_REWARD_TYPE == ReferrerRewardType.MONEY.value:
-        pending_sum = await ReferrerReward.get_pending_rewards_sum(session, tg_id=user.tg_id)
+    balance_kopeks = await services.balance.get_kopeks(user.tg_id)
 
     await callback.message.edit_text(
         text=await generate_referral_summary_text(
@@ -127,7 +130,7 @@ async def callback_referral(
             bot_username=bot_username,
         ),
         reply_markup=referral_keyboard(
-            can_withdraw=pending_sum >= Decimal(config.shop.REFERRAL_WITHDRAWAL_MIN)
+            can_withdraw=Decimal(balance_kopeks) / 100 >= Decimal(config.shop.REFERRAL_WITHDRAWAL_MIN)
         ),
     )
 

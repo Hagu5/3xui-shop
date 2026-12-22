@@ -1401,3 +1401,84 @@ msgid_plural "{} months"
 msgstr[0] ""
 msgstr[1] ""
 
+
+#: app/bot/routers/main_menu/keyboard.py
+msgid "main_menu:button:balance"
+msgstr "💰 Balance"
+
+#: app/bot/routers/balance/handler.py
+msgid "balance:button:topup"
+msgstr "💳 Top up"
+
+msgid "balance:button:history"
+msgstr "📋 History"
+
+msgid "balance:button:amount"
+msgstr "💳 {amount} ₽"
+
+msgid "balance:button:pay_cardlink"
+msgstr "💳 Card — {price} ₽"
+
+msgid "balance:button:pay_stars"
+msgstr "⭐️ Stars — {price}"
+
+msgid "balance:button:pay_with_balance"
+msgstr "💰 From balance ({balance} ₽)"
+
+msgid "balance:message:main"
+msgstr ""
+"💰 <b>Your balance</b>\n"
+"\n"
+"Available: <b>{balance} ₽</b>\n"
+"\n"
+"Top up your balance and pay for subscriptions and traffic in one click."
+
+msgid "balance:message:choose_amount"
+msgstr "Choose the top-up amount:"
+
+msgid "balance:message:choose_method"
+msgstr "Top up <b>{amount} ₽</b>.\nChoose a payment method:"
+
+msgid "balance:message:pay"
+msgstr ""
+"💳 Top up <b>{amount} {currency}</b>\n"
+"\n"
+"Press the button below to proceed to payment."
+
+msgid "balance:message:credited"
+msgstr "✅ Balance topped up by <b>{amount} ₽</b>. Current balance: <b>{balance} ₽</b>."
+
+msgid "balance:message:history"
+msgstr "📋 <b>Payment history</b>\n\n{history}"
+
+msgid "balance:message:history_empty"
+msgstr "No payment history yet."
+
+msgid "balance:popup:insufficient"
+msgstr "Insufficient balance. Please top up your balance."
+
+msgid "balance:history:topup"
+msgstr "Top up {amount} ₽"
+
+msgid "balance:history:traffic"
+msgstr "Traffic +{gb} GB"
+
+msgid "balance:history:subscription"
+msgstr "Subscription {duration} days"
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "payment:event:balance_topped"
+msgstr ""
+"💰 <b>Event: Balance topped up!</b>\n"
+"\n"
+"Payment ID: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
+"User: {username} (<code>{user_id}</code>)\n"
+"Amount: <b>{amount} ₽</b>"
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "referral:message:referred_bonus_credited"
+msgstr "🎁 A <b>{amount} ₽</b> bonus has been credited to your balance for your first top-up via a friend's invite. Use it to pay for a subscription or withdraw it via «💰 Withdraw»."
+
+#: app/bot/routers/referral/handler.py
+msgid "referral:message:user_summary_balance"
+msgstr "\n💰 Withdrawable balance: <b>{balance} ₽</b>"

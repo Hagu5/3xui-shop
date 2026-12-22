@@ -55,7 +55,7 @@ def packages_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def methods_keyboard(gb: int) -> InlineKeyboardMarkup:
+def methods_keyboard(gb: int, balance_kopeks: int = 0, tg_id: int = 0) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     package = find_package(gb)
     if package:
@@ -71,6 +71,23 @@ def methods_keyboard(gb: int) -> InlineKeyboardMarkup:
                 callback_data=f"traffic:p:{gb}:stars",
             )
         )
+        if balance_kopeks >= int(round(float(package["rub"]) * 100)):
+            pay_data = SubscriptionData(
+                state=NavSubscription.TRAFFIC,
+                is_extend=True,
+                user_id=tg_id,
+                devices=0,
+                duration=gb,
+                price=float(package["rub"]),
+            )
+            builder.row(
+                InlineKeyboardButton(
+                    text=_("balance:button:pay_with_balance").format(
+                        balance=f"{balance_kopeks / 100:g}"
+                    ),
+                    callback_data=f"balance:pay:{pay_data.pack()}",
+                )
+            )
     builder.row(
         InlineKeyboardButton(text=_("tariff:button:back"), callback_data="traffic:main")
     )
@@ -119,9 +136,10 @@ async def callback_traffic_method(
         await callback.answer()
         return
     logger.info(f"User {user.tg_id} selected traffic package {gb} GB.")
+    balance_kopeks = await services.balance.get_kopeks(user.tg_id)
     await callback.message.edit_text(
         text=_("traffic:message:choose_method").format(gb=gb),
-        reply_markup=methods_keyboard(gb),
+        reply_markup=methods_keyboard(gb, balance_kopeks=balance_kopeks, tg_id=user.tg_id),
     )
 
 

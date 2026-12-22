@@ -91,6 +91,7 @@ class ShopConfig:
     REFERRER_LEVEL_ONE_RATE: int
     REFERRER_LEVEL_TWO_RATE: int
     REFERRAL_FIRST_TOPUP_BONUS: int
+    REFERRAL_REFERRED_BONUS: int
     REFERRAL_MIN_FIRST_TOPUP: int
     REFERRAL_WITHDRAWAL_MIN: int
     BONUS_DEVICES_COUNT: int
@@ -370,6 +371,9 @@ def load_config() -> Config:
             ),
             REFERRAL_FIRST_TOPUP_BONUS=env.int(
                 "SHOP_REFERRAL_FIRST_TOPUP_BONUS", default=100
+            ),
+            REFERRAL_REFERRED_BONUS=env.int(
+                "SHOP_REFERRAL_REFERRED_BONUS", default=100
             ),
             REFERRAL_MIN_FIRST_TOPUP=env.int(
                 "SHOP_REFERRAL_MIN_FIRST_TOPUP", default=100

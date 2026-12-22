@@ -10,10 +10,14 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.bot.services.balance import BalanceService
 from app.bot.utils.constants import ReferrerRewardLevel, ReferrerRewardType
 from app.bot.utils.formatting import to_decimal
+from app.bot.models import SubscriptionData
+from app.bot.utils.navigation import NavSubscription
+from app.bot.utils.constants import TransactionStatus
 from app.config import Config
-from app.db.models import Referral, ReferrerReward, User
+from app.db.models import Referral, ReferrerReward, Transaction, User
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +32,7 @@ class ReferralService:
         self.config = config
         self.session_factory = session_factory
         self.vpn_service = vpn_service
+        self.balance = BalanceService(session_factory=session_factory)
         logger.info("Referral Service initialized")
 
     async def grant_first_topup_bonus(
@@ -68,6 +73,48 @@ class ReferralService:
                 return True
         return False
 
+    async def grant_referred_first_topup_bonus(
+        self, referred_tg_id: int, payment_amount: float, payment_id: str
+    ) -> int:
+        """One-time balance bonus to the referred user on their first
+        qualifying top-up (Bedolaga REFERRAL_REFERRED_BONUS). Returns kopeks."""
+        bonus = self.config.shop.REFERRAL_REFERRED_BONUS
+        minimum = self.config.shop.REFERRAL_MIN_FIRST_TOPUP
+        if bonus <= 0 or payment_amount < minimum:
+            return 0
+
+        async with self.session_factory() as session:
+            referral = await Referral.get_referral(session, referred_tg_id)
+            if not referral:
+                return 0
+
+            already_granted = await Transaction.get_by_suffix(
+                session=session, tg_id=referred_tg_id, suffix=":referred_first_topup"
+            )
+            if already_granted:
+                return 0
+
+            bonus_kopeks = int(Decimal(bonus) * 100)
+            record = SubscriptionData(
+                state=NavSubscription.BALANCE,
+                is_extend=True,
+                user_id=referred_tg_id,
+                devices=0,
+                duration=bonus_kopeks,
+                price=float(bonus),
+            )
+            await Transaction.create(
+                session=session,
+                tg_id=referred_tg_id,
+                subscription=record.pack(),
+                payment_id=f"{payment_id}:referred_first_topup",
+                status=TransactionStatus.COMPLETED,
+            )
+
+        await self.balance.add(referred_tg_id, bonus_kopeks)
+        logger.info(f"Referred first top-up bonus {bonus} granted to {referred_tg_id}.")
+        return bonus_kopeks
+
     async def get_pending_money_sum(self, tg_id: int) -> Decimal:
         async with self.session_factory() as session:
             rewards = await ReferrerReward.get_pending_rewards(session, user_tg_id=tg_id)
@@ -80,16 +127,21 @@ class ReferralService:
         from app.db.models import WithdrawalRequest
 
         minimum = Decimal(self.config.shop.REFERRAL_WITHDRAWAL_MIN)
+        balance_kopeks = await self.balance.get_kopeks(user.tg_id)
+        if Decimal(balance_kopeks) / 100 < minimum:
+            return False, f"below_minimum:{minimum}"
         async with self.session_factory() as session:
-            pending_sum = await self.get_pending_money_sum(user.tg_id)
-            if pending_sum < minimum:
-                return False, f"below_minimum:{minimum}"
             if await WithdrawalRequest.has_pending(session, user_tg_id=user.tg_id):
                 return False, "already_pending"
+        if not await self.balance.deduct(user.tg_id, balance_kopeks):
+            return False, "insufficient"
+        async with self.session_factory() as session:
             request = await WithdrawalRequest.create(
-                session=session, user_tg_id=user.tg_id, amount=pending_sum
+                session=session,
+                user_tg_id=user.tg_id,
+                amount=Decimal(balance_kopeks) / 100,
             )
-            return True, f"created:{request.id}:{pending_sum}"
+        return True, f"created:{request.id}:{Decimal(balance_kopeks) / 100}"
 
     async def approve_withdrawal(self, request_id: int, admin_tg_id: int) -> tuple[bool, str]:
         from app.db.models import WithdrawalRequest
@@ -98,14 +150,10 @@ class ReferralService:
             request = await WithdrawalRequest.get_by_id(session=session, request_id=request_id)
             if not request or request.status != "pending":
                 return False, "not_found"
-            rewards = await ReferrerReward.get_pending_rewards(session, user_tg_id=request.user_tg_id)
-            for reward in rewards:
-                if reward.reward_type == ReferrerRewardType.MONEY:
-                    await ReferrerReward.mark_reward_as_given(session=session, reward=reward)
             await WithdrawalRequest.mark_as_paid(session=session, request_id=request_id)
             logger.info(
                 f"Withdrawal request {request_id} for {request.user_tg_id} "
-                f"approved by admin {admin_tg_id}."
+                f"approved by admin {admin_tg_id}. Balance was deducted at request time."
             )
             return True, f"paid:{request.user_tg_id}:{request.amount}"
 
@@ -259,9 +307,11 @@ class ReferralService:
                 logger.info(f"Gave {days} days to a referrer user {reward.user_tg_id}")
 
             elif reward.reward_type == ReferrerRewardType.MONEY:
-                # TODO: add balance processing
-                logger.critical(
-                    f"Tried to give money {reward.amount} reward to a referrer user {reward.user_tg_id}"
+                kopeks = int(to_decimal(reward.amount) * 100)
+                await self.balance.add(reward.user_tg_id, kopeks)
+                logger.info(
+                    f"Credited {reward.amount} RUB to balance of {reward.user_tg_id} "
+                    f"as referrer reward {reward.id}."
                 )
 
             else:

@@ -79,6 +79,36 @@ class PaymentGateway(ABC):
                 status=TransactionStatus.COMPLETED,
             )
 
+        if data.state == NavSubscription.BALANCE:
+            new_balance = await self.services.balance.add(user.tg_id, data.duration)
+            await self.bot.send_message(
+                user.tg_id,
+                _("balance:message:credited").format(
+                    amount=f"{data.duration / 100:g}",
+                    balance=f"{new_balance / 100:g}",
+                ),
+            )
+            await self.services.notification.notify_developer(
+                text=EVENT_PAYMENT_SUCCEEDED_TAG
+                + "\n\n"
+                + _("payment:event:balance_topped").format(
+                    payment_id=payment_id,
+                    user_id=user.tg_id,
+                    username=f"@{user.username}" if user.username else "—",
+                    amount=f"{data.duration / 100:g}",
+                ),
+            )
+            locale = user.language_code if user else DEFAULT_LANGUAGE
+            with self.i18n.use_locale(locale):
+                await redirect_to_main_menu(
+                    bot=self.bot,
+                    user=user,
+                    services=self.services,
+                    config=self.config,
+                    storage=self.storage,
+                )
+            return
+
         if data.state == NavSubscription.TRAFFIC:
             await self.services.vpn.add_traffic(user=user, gb=data.duration)
             logger.info(f"Traffic +{data.duration} GB purchased by {user.tg_id}")
@@ -120,6 +150,18 @@ class PaymentGateway(ABC):
                     payment_amount=data.price,
                     payment_id=payment_id,
                 )
+                referred_bonus = await self.services.referral.grant_referred_first_topup_bonus(
+                    referred_tg_id=data.user_id,
+                    payment_amount=data.price,
+                    payment_id=payment_id,
+                )
+                if referred_bonus:
+                    await self.bot.send_message(
+                        data.user_id,
+                        _("referral:message:referred_bonus_credited").format(
+                            amount=f"{referred_bonus / 100:g}"
+                        ),
+                    )
 
         await self.services.notification.notify_developer(
             text=EVENT_PAYMENT_SUCCEEDED_TAG

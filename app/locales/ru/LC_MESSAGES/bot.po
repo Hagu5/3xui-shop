@@ -1417,3 +1417,84 @@ msgstr[0] "1 месяц"
 msgstr[1] "{} месяца"
 msgstr[2] "{} месяцев"
 
+
+#: app/bot/routers/main_menu/keyboard.py
+msgid "main_menu:button:balance"
+msgstr "💰 Баланс"
+
+#: app/bot/routers/balance/handler.py
+msgid "balance:button:topup"
+msgstr "💳 Пополнить"
+
+msgid "balance:button:history"
+msgstr "📋 История"
+
+msgid "balance:button:amount"
+msgstr "💳 {amount} ₽"
+
+msgid "balance:button:pay_cardlink"
+msgstr "💳 Карта — {price} ₽"
+
+msgid "balance:button:pay_stars"
+msgstr "⭐️ Stars — {price}"
+
+msgid "balance:button:pay_with_balance"
+msgstr "💰 С баланса ({balance} ₽)"
+
+msgid "balance:message:main"
+msgstr ""
+"💰 <b>Ваш баланс</b>\n"
+"\n"
+"Доступно: <b>{balance} ₽</b>\n"
+"\n"
+"Пополняйте баланс и оплачивайте подписки и трафик в один клик."
+
+msgid "balance:message:choose_amount"
+msgstr "Выберите сумму пополнения:"
+
+msgid "balance:message:choose_method"
+msgstr "Пополнение баланса на <b>{amount} ₽</b>.\nВыберите способ оплаты:"
+
+msgid "balance:message:pay"
+msgstr ""
+"💳 Пополнение баланса на <b>{amount} {currency}</b>\n"
+"\n"
+"Нажмите кнопку ниже, чтобы перейти к оплате."
+
+msgid "balance:message:credited"
+msgstr "✅ Баланс пополнен на <b>{amount} ₽</b>. Текущий баланс: <b>{balance} ₽</b>."
+
+msgid "balance:message:history"
+msgstr "📋 <b>История платежей</b>\n\n{history}"
+
+msgid "balance:message:history_empty"
+msgstr "История платежей пуста."
+
+msgid "balance:popup:insufficient"
+msgstr "Недостаточно средств на балансе. Пополните баланс."
+
+msgid "balance:history:topup"
+msgstr "Пополнение {amount} ₽"
+
+msgid "balance:history:traffic"
+msgstr "Трафик +{gb} ГБ"
+
+msgid "balance:history:subscription"
+msgstr "Подписка {duration} дн."
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "payment:event:balance_topped"
+msgstr ""
+"💰 <b>Событие: Пополнение баланса!</b>\n"
+"\n"
+"ID платежа: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"Сумма: <b>{amount} ₽</b>"
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "referral:message:referred_bonus_credited"
+msgstr "🎁 Вам начислен бонус <b>{amount} ₽</b> на баланс за первое пополнение по приглашению друга. Оплатите им подписку или выведите через «💰 Вывод средств»."
+
+#: app/bot/routers/referral/handler.py
+msgid "referral:message:user_summary_balance"
+msgstr "\n💰 Баланс для вывода: <b>{balance} ₽</b>"
