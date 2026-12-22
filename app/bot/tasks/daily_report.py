@@ -20,7 +20,7 @@ async def send_daily_report(
 ) -> None:
     session: AsyncSession
     async with session_factory() as session:
-        day_ago = datetime.now(timezone.utc) - timedelta(hours=24)
+        day_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=24)  # sqlite returns naive datetimes
 
         completed = (
             await session.execute(
