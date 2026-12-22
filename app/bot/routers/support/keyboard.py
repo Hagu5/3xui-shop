@@ -15,6 +15,12 @@ def support_keyboard(support_id: int) -> InlineKeyboardMarkup:
 
     builder.row(
         InlineKeyboardButton(
+            text=_("support:button:tickets"),
+            callback_data="tickets:main",
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
             text=_("support:button:how_to_connect"),
             callback_data=NavSupport.HOW_TO_CONNECT,
         )

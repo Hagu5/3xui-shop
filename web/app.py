@@ -274,6 +274,21 @@ PAGE = Template("""<!DOCTYPE html>
     </div>
   </div>
 
+  <div class="section-label">🛠 Поддержка</div>
+  <div class="card">
+    <div class="hist">
+      $tickets_rows
+    </div>
+    <form method="post" action="/cabinet/ticket" style="margin-top:14px;">
+      <input type="hidden" name="vpn_id" value="$vpn_id">
+      <div class="linkrow">
+        <input class="field" name="text" placeholder="Опишите проблему…" required>
+        <button class="act" type="submit">Отправить</button>
+      </div>
+    </form>
+    <div class="muted" style="margin-top:8px;">Ответ поддержки придёт вам в Telegram.</div>
+  </div>
+
   <div class="foot">
     Поддержка: <a href="https://t.me/$bot_username">@$bot_username</a>
   </div>
@@ -322,6 +337,56 @@ PAGE_PAY = Template("""<!DOCTYPE html>
     <a class="btn" href="$pay_url" target="_blank">Перейти к оплате</a>
     <div class="muted">После оплаты заказ выполнится автоматически в течение минуты.</div>
   </div>
+</body>
+</html>
+""")
+
+PAGE_TICKET = Template("""<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SafeSurf — Обращение #$ticket_id</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(59,130,246,.10), transparent 60%), #0a0f1a;
+    color: #f1f5f9; min-height: 100vh; display: flex; justify-content: center;
+    padding: 20px 14px 40px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  .wrap { width: 100%; max-width: 460px; }
+  .card {
+    background: rgba(15,23,42,.72); border: 1px solid rgba(148,163,184,.12);
+    border-radius: 24px; padding: 22px 20px; margin-bottom: 16px; backdrop-filter: blur(12px);
+  }
+  h1 { font-size: 18px; margin-bottom: 14px; }
+  .msg { margin-bottom: 12px; }
+  .msg .who { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #60a5fa; margin-bottom: 3px; }
+  .msg.user .who { color: #22c55e; }
+  .msg .body { font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+  .muted { color: #94a3b8; font-size: 13px; }
+  form { margin-top: 6px; }
+  input.field {
+    width: 100%; background: rgba(10,15,26,.8); border: 1px solid rgba(148,163,184,.12);
+    color: #f1f5f9; border-radius: 12px; padding: 12px; font-size: 14px; margin-bottom: 10px;
+  }
+  button.act {
+    width: 100%; border: none; border-radius: 12px; padding: 13px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(90deg,#2563eb,#3b82f6); color: #fff;
+  }
+  a.back { display: inline-block; color: #93c5fd; text-decoration: none; font-size: 13px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🎫 Обращение #$ticket_id $status_icon</h1>
+    $messages_html
+    $reply_form
+    <a class="back" href="$cabinet_url">← Назад в кабинет</a>
+  </div>
+</div>
 </body>
 </html>
 """)
@@ -450,6 +515,11 @@ DB_PATH = DATA_DIR / f"{ENV.get('DB_NAME', 'bot_database')}.sqlite3"
 CARDLINK_SHOP_ID = ENV.get("CARDLINK_SHOP_ID", "")
 CARDLINK_API_TOKEN = ENV.get("CARDLINK_API_TOKEN", "")
 CARDLINK_BASE_URL = ENV.get("CARDLINK_BASE_URL", "https://cardlink.link/api/v1")
+BOT_ADMINS = [
+    int(admin_id.strip())
+    for admin_id in ENV.get("BOT_ADMINS", "").split(",")
+    if admin_id.strip().lstrip("-").isdigit()
+]
 
 SESSION: ClientSession | None = None
 INBOUNDS_CACHE: dict[str, tuple[float, list[dict]]] = {}
@@ -547,6 +617,60 @@ def get_payment_history(tg_id: int, limit: int = 10) -> list[tuple]:
         "WHERE tg_id = ? ORDER BY created_at DESC LIMIT ?",
         (tg_id, limit),
     )
+
+
+def get_tickets(tg_id: int) -> list[tuple]:
+    return db_query(
+        "SELECT id, subject, status, updated_at FROM tickets "
+        "WHERE tg_id = ? ORDER BY updated_at DESC LIMIT 10",
+        (tg_id,),
+    )
+
+
+def get_ticket(ticket_id: int, tg_id: int) -> tuple | None:
+    rows = db_query("SELECT id, tg_id, status FROM tickets WHERE id = ?", (ticket_id,))
+    if not rows or rows[0][1] != tg_id:
+        return None
+    return rows[0]
+
+
+def get_ticket_messages(ticket_id: int) -> list[tuple]:
+    return db_query(
+        "SELECT sender, text, created_at FROM ticket_messages "
+        "WHERE ticket_id = ? ORDER BY created_at ASC LIMIT 100",
+        (ticket_id,),
+    )
+
+
+def ticket_create(tg_id: int, subject: str) -> int:
+    connection = sqlite3.connect(DB_PATH)
+    try:
+        cursor = connection.execute(
+            "INSERT INTO tickets (tg_id, subject, status, created_at, updated_at) "
+            "VALUES (?, ?, 'open', datetime('now'), datetime('now'))",
+            (tg_id, subject[:64]),
+        )
+        connection.commit()
+        return int(cursor.lastrowid)
+    finally:
+        connection.close()
+
+
+def ticket_add_message(ticket_id: int, sender: str, text: str, new_status: str) -> None:
+    connection = sqlite3.connect(DB_PATH)
+    try:
+        connection.execute(
+            "INSERT INTO ticket_messages (ticket_id, sender, text, created_at) "
+            "VALUES (?, ?, ?, datetime('now'))",
+            (ticket_id, sender, text),
+        )
+        connection.execute(
+            "UPDATE tickets SET status = ?, updated_at = datetime('now') WHERE id = ?",
+            (new_status, ticket_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def load_plans() -> dict:
@@ -680,6 +804,50 @@ async def create_cardlink_bill(amount_rub: float, title: str) -> tuple[str | Non
         return None, None
 
 
+async def notify_admins_ticket(text: str, ticket_id: int) -> None:
+    """Send a ticket notification to all bot admins with reply/close inline
+    buttons — the bot handles these callbacks when an admin clicks them."""
+    if not BOT_TOKEN or not BOT_ADMINS:
+        return
+    session = await get_session()
+    payload = {
+        "text": text,
+        "reply_markup": {
+            "inline_keyboard": [
+                [
+                    {"text": "✍️ Ответить", "callback_data": f"tickets:areply:{ticket_id}"},
+                    {"text": "✅ Закрыть", "callback_data": f"tickets:close:{ticket_id}"},
+                ]
+            ]
+        },
+    }
+    for admin_id in BOT_ADMINS:
+        try:
+            async with session.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+                json={"chat_id": admin_id, **payload},
+            ) as response:
+                if response.status != 200:
+                    logger.warning(f"Ticket notify to {admin_id} failed: {response.status}")
+        except Exception as exception:
+            logger.warning(f"Ticket notify to {admin_id} error: {exception}")
+
+
+async def notify_user_message(chat_id: int, text: str) -> None:
+    if not BOT_TOKEN:
+        return
+    session = await get_session()
+    try:
+        async with session.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            json={"chat_id": chat_id, "text": text},
+        ) as response:
+            if response.status != 200:
+                logger.warning(f"User notify to {chat_id} failed: {response.status}")
+    except Exception as exception:
+        logger.warning(f"User notify error: {exception}")
+
+
 def validate_init_data(init_data: str) -> dict | None:
     """Validate Telegram WebApp initData, return user dict or None."""
     if not BOT_TOKEN:
@@ -753,6 +921,23 @@ def buy_button(vpn_id: str, kind: str, item: int, label: str, price: float) -> s
         f'<button class="buy" type="submit">{label}'
         f'<span class="price">{price:g} ₽</span></button></form>'
     )
+
+
+def tickets_rows_html(tg_id: int, vpn_id: str) -> str:
+    rows = get_tickets(tg_id)
+    icons = {"open": "🟡", "answered": "🔵", "closed": "⚪️"}
+    if not rows:
+        return '<div class="muted">Обращений нет — напишите, если что-то не работает.</div>'
+    lines = []
+    for ticket_id, subject, status, _updated in rows:
+        icon = icons.get(status, "•")
+        text = (subject or f"Обращение #{ticket_id}")[:40]
+        lines.append(
+            f'<div class="row"><span>{icon} <a style="color:#93c5fd;text-decoration:none;" '
+            f'href="/cabinet/ticket/{ticket_id}?vpn_id={vpn_id}">{text}</a></span>'
+            f'<span class="when">#{ticket_id}</span></div>'
+        )
+    return "".join(lines)
 
 
 def history_html(tg_id: int) -> str:
@@ -890,6 +1075,8 @@ def render_cabinet_html(
         ref_count=ref_count,
         ref_earned=f"{ref_earned:g}",
         history_rows=history_html(tg_id),
+        vpn_id=vpn_id,
+        tickets_rows=tickets_rows_html(tg_id, vpn_id),
         bot_username=bot_username,
         qr_script=QR_SCRIPT.substitute(sub_link=sub_link, ref_link=ref_link),
     )
@@ -1057,6 +1244,135 @@ async def handle_buy(request: web.Request) -> web.Response:
     )
 
 
+async def handle_ticket_create(request: web.Request) -> web.Response:
+    bot_username = await resolve_bot_username()
+    try:
+        form = await request.post()
+        vpn_id = str(form.get("vpn_id", "")).strip()
+        text = str(form.get("text", "")).strip()
+    except Exception:
+        return web.Response(status=400, text="Bad request")
+
+    user = find_user_by_vpn_id(vpn_id)
+    if not user or len(text) < 3:
+        return web.Response(status=400, text="Bad request")
+    tg_id, first_name, username, _vpn_id = user
+
+    ticket_id = ticket_create(tg_id, text)
+    ticket_add_message(ticket_id, "user", text[:4000], "open")
+
+    shown_username = f"@{username}" if username else "—"
+    await notify_admins_ticket(
+        text=(
+            f"🎫 <b>Новое обращение #{ticket_id} (кабинет)</b>\n\n"
+            f"Пользователь: {shown_username} (<code>{tg_id}</code>)\n\n"
+            f"<blockquote>{text[:500]}</blockquote>"
+        ),
+        ticket_id=ticket_id,
+    )
+    logger.info(f"[cabinet] Ticket {ticket_id} created by {tg_id}")
+
+    cabinet_url = f"https://{request.host}/cabinet/u/{vpn_id}"
+    return web.Response(
+        text=PAGE_TICKET.substitute(
+            ticket_id=ticket_id,
+            status_icon="🟡",
+            messages_html=_ticket_messages_html(get_ticket_messages(ticket_id)),
+            reply_form=_ticket_reply_form(ticket_id, vpn_id, status="open"),
+            cabinet_url=cabinet_url,
+        ),
+        content_type="text/html",
+    )
+
+
+async def handle_ticket_view(request: web.Request) -> web.Response:
+    bot_username = await resolve_bot_username()
+    ticket_id = int(request.match_info["ticket_id"])
+    vpn_id = request.query.get("vpn_id", "").strip()
+
+    user = find_user_by_vpn_id(vpn_id)
+    ticket = get_ticket(ticket_id, user[0]) if user else None
+    if not ticket:
+        return web.Response(
+            text=PAGE_NO_SUB.substitute(
+                message="Обращение не найдено. Откройте кабинет из профиля бота.",
+                bot_username=bot_username,
+            ),
+            content_type="text/html",
+        )
+    _id, _tg_id, status = ticket
+    icons = {"open": "🟡", "answered": "🔵", "closed": "⚪️"}
+    cabinet_url = f"https://{request.host}/cabinet/u/{vpn_id}"
+    return web.Response(
+        text=PAGE_TICKET.substitute(
+            ticket_id=ticket_id,
+            status_icon=icons.get(status, "•"),
+            messages_html=_ticket_messages_html(get_ticket_messages(ticket_id)),
+            reply_form=_ticket_reply_form(ticket_id, vpn_id, status),
+            cabinet_url=cabinet_url,
+        ),
+        content_type="text/html",
+    )
+
+
+async def handle_ticket_reply(request: web.Request) -> web.Response:
+    bot_username = await resolve_bot_username()
+    ticket_id = int(request.match_info["ticket_id"])
+    try:
+        form = await request.post()
+        vpn_id = str(form.get("vpn_id", "")).strip()
+        text = str(form.get("text", "")).strip()
+    except Exception:
+        return web.Response(status=400, text="Bad request")
+
+    user = find_user_by_vpn_id(vpn_id)
+    ticket = get_ticket(ticket_id, user[0]) if user else None
+    if not ticket or len(text) < 1:
+        return web.Response(status=400, text="Bad request")
+    tg_id, _first_name, username, _vpn_id = user
+    _id, _owner, status = ticket
+    if status == "closed":
+        raise web.HTTPFound(f"/cabinet/ticket/{ticket_id}?vpn_id={vpn_id}")
+
+    ticket_add_message(ticket_id, "user", text[:4000], "open")
+    shown_username = f"@{username}" if username else "—"
+    await notify_admins_ticket(
+        text=(
+            f"💬 <b>Ответ в обращении #{ticket_id} (кабинет)</b>\n\n"
+            f"Пользователь: {shown_username} (<code>{tg_id}</code>)\n\n"
+            f"<blockquote>{text[:500]}</blockquote>"
+        ),
+        ticket_id=ticket_id,
+    )
+    raise web.HTTPFound(f"/cabinet/ticket/{ticket_id}?vpn_id={vpn_id}")
+
+
+def _ticket_messages_html(messages: list[tuple]) -> str:
+    blocks = []
+    for sender, text, created_at in messages:
+        who = "Вы" if sender == "user" else "Поддержка"
+        css = "msg user" if sender == "user" else "msg"
+        safe_text = (
+            text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        )
+        blocks.append(
+            f'<div class="{css}"><div class="who">{who}</div>'
+            f'<div class="body">{safe_text}</div></div>'
+        )
+    return "".join(blocks) or '<div class="muted">Сообщений нет.</div>'
+
+
+def _ticket_reply_form(ticket_id: int, vpn_id: str, status: str) -> str:
+    if status == "closed":
+        return '<div class="muted">Обращение закрыто.</div>'
+    return (
+        f'<form method="post" action="/cabinet/ticket/{ticket_id}/reply">'
+        f'<input type="hidden" name="vpn_id" value="{vpn_id}">'
+        f'<input class="field" name="text" placeholder="Ваш ответ…" required>'
+        f'<button class="act" type="submit">Отправить</button></form>'
+    )
+
+
 async def handle_root(request: web.Request) -> web.Response:
     raise web.HTTPFound(f"https://t.me/{await resolve_bot_username()}")
 
@@ -1069,6 +1385,9 @@ def main() -> None:
     app.router.add_get("/app", handle_mini_app)
     app.router.add_post("/app", handle_mini_app)
     app.router.add_post("/buy", handle_buy)
+    app.router.add_post("/ticket", handle_ticket_create)
+    app.router.add_get("/ticket/{ticket_id}", handle_ticket_view)
+    app.router.add_post("/ticket/{ticket_id}/reply", handle_ticket_reply)
 
     port = int(os.environ.get("CABINET_PORT", "8090"))
     logger.info(f"SafeSurf cabinet starting on 127.0.0.1:{port} (db: {DB_PATH})")

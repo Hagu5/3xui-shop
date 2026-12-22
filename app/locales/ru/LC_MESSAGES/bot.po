@@ -1498,3 +1498,81 @@ msgstr "🎁 Вам начислен бонус <b>{amount} ₽</b> на бал�
 #: app/bot/routers/referral/handler.py
 msgid "referral:message:user_summary_balance"
 msgstr "\n💰 Баланс для вывода: <b>{balance} ₽</b>"
+
+#: app/bot/routers/support/keyboard.py
+msgid "support:button:tickets"
+msgstr "📝 Мои обращения"
+
+#: app/bot/routers/support/tickets_handler.py
+msgid "tickets:button:new"
+msgstr "➕ Новое обращение"
+
+msgid "tickets:button:reply"
+msgstr "✍️ Ответить"
+
+msgid "tickets:button:close"
+msgstr "✅ Закрыть"
+
+msgid "tickets:message:main"
+msgstr ""
+"🛠 <b>Поддержка</b>\n"
+"\n"
+"Здесь ваши обращения. Опишите проблему — ответим в ближайшее время."
+
+msgid "tickets:message:compose"
+msgstr "Опишите вашу проблему одним сообщением:"
+
+msgid "tickets:message:too_short"
+msgstr "Сообщение слишком короткое. Опишите проблему подробнее."
+
+msgid "tickets:message:created"
+msgstr "✅ Обращение #{ticket_id} создано. Ответ поддержки придёт сюда."
+
+msgid "tickets:message:thread_header"
+msgstr "🎫 <b>Обращение #{ticket_id}</b>"
+
+msgid "tickets:label:user"
+msgstr "Вы"
+
+msgid "tickets:label:admin"
+msgstr "Поддержка"
+
+msgid "tickets:message:admin_reply_prompt"
+msgstr "✍️ Ответ на обращение #{ticket_id}. Отправьте текст следующим сообщением:"
+
+msgid "tickets:message:reply_prompt"
+msgstr "✍️ Ответ в обращение #{ticket_id}. Отправьте текст следующим сообщением:"
+
+msgid "tickets:message:closed"
+msgstr "Это обращение закрыто. Создайте новое через «📝 Мои обращения»."
+
+msgid "tickets:message:admin_answer"
+msgstr "📩 <b>Ответ поддержки:</b>\n\n{text}"
+
+msgid "tickets:message:reply_sent"
+msgstr "✅ Ответ отправлен в обращение #{ticket_id}."
+
+msgid "tickets:message:ticket_closed"
+msgstr "🗂 Обращение #{ticket_id} закрыто. Если вопрос остался — создайте новое."
+
+msgid "tickets:message:closed_mark"
+msgstr "🗂 <i>Обращение закрыто</i>"
+
+msgid "tickets:event:new_ticket"
+msgstr ""
+"🎫 <b>Новое обращение #{ticket_id}</b>\n"
+"\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"\n"
+"<blockquote>{text}</blockquote>"
+
+msgid "tickets:event:user_replied"
+msgstr ""
+"💬 <b>Ответ в обращении #{ticket_id}</b>\n"
+"\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"\n"
+"<blockquote>{text}</blockquote>"
+
+msgid "tickets:event:admin_replied"
+msgstr "✅ Админ {admin_id} ответил в обращении #{ticket_id}."
