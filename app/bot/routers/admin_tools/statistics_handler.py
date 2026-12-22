@@ -24,7 +24,7 @@ async def callback_statistics(
     session: AsyncSession,
 ) -> None:
     logger.info(f"Admin {user.tg_id} opened statistics.")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)  # sqlite returns naive datetimes
 
     users_total = (
         await session.execute(select(func.count()).select_from(User))
