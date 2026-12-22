@@ -28,7 +28,8 @@ msgstr ""
 "💳 <b>Event: Purchase completed!</b>\n"
 "\n"
 "Payment ID: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
-"User ID: <code>{user_id}</code>\n"
+"User: {username} (<code>{user_id}</code>)\n"
+"Amount: <b>{price} ₽</b>\n"
 "<code>{devices}</code> | <code>{duration}</code>"
 
 #: app/bot/payment_gateways/_gateway.py:159
@@ -37,8 +38,19 @@ msgstr ""
 "💳 <b>Event: Purchase canceled!</b>\n"
 "\n"
 "Payment ID: {payment_id}\n"
-"User ID: {user_id}\n"
+"User: {username} (<code>{user_id}</code>)\n"
+"Amount: <b>{price} ₽</b>\n"
 "<code>{devices}</code> | <code>{duration}</code>"
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "payment:event:traffic_purchased"
+msgstr ""
+"💳 <b>Event: Traffic package purchased!</b>\n"
+"\n"
+"Payment ID: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
+"User: {username} (<code>{user_id}</code>)\n"
+"Package: <b>+{gb} GB</b>\n"
+"Amount: <b>{price} ₽</b>"
 
 #: app/bot/payment_gateways/cryptomus.py:42
 msgid "payment:gateway:cryptomus"
@@ -1302,6 +1314,26 @@ msgstr ""
 "\n"
 "Devices: {devices}\n"
 "Expires in: {expiry_time}"
+
+#: app/bot/tasks/subscription_expiry.py
+msgid "task:message:subscription_expiry_3d"
+msgstr ""
+"⏳ <b>3 days left on your subscription</b>\n"
+"\n"
+"Devices: {devices}\n"
+"Expires: {expiry_time}\n"
+"\n"
+"Renew now to keep your VPN running."
+
+#: app/bot/tasks/subscription_expiry.py
+msgid "task:message:subscription_expired"
+msgstr ""
+"🔴 <b>Your subscription has expired!</b>\n"
+"\n"
+"Devices: {devices}\n"
+"Expired: {expiry_time}\n"
+"\n"
+"Renew to restore access."
 
 #: app/bot/utils/formatting.py:18 app/bot/utils/formatting.py:20
 #: app/bot/utils/formatting.py:28

@@ -11,6 +11,21 @@ from app.db.models import User
 
 logger = logging.getLogger(__name__)
 
+REDIS_KEY_TEMPLATE = "user:notified:expiry:{window}:{tg_id}:{expiry_day}"
+
+WINDOWS = (
+    # (name, lower bound of time left, upper bound of time left)
+    ("3d", timedelta(hours=48), timedelta(hours=72)),
+    ("1d", timedelta(0), timedelta(hours=24)),
+    ("0d", timedelta(hours=-24), timedelta(0)),
+)
+
+MESSAGE_BY_WINDOW = {
+    "3d": "task:message:subscription_expiry_3d",
+    "1d": "task:message:subscription_expiry",
+    "0d": "task:message:subscription_expired",
+}
+
 
 async def notify_users_with_expiring_subscription(
     session_factory: async_sessionmaker,
@@ -28,15 +43,12 @@ async def notify_users_with_expiring_subscription(
         )
 
         for user in users:
-            user_notified_key = f"user:notified:{user.tg_id}"
-
-            # Check if user was recently notified
-            if await redis.get(user_notified_key):
+            try:
+                client_data = await vpn_service.get_client_data(user)
+            except Exception as exception:
+                logger.debug(f"Expiry check skipped for {user.tg_id}: {exception}")
                 continue
 
-            client_data = await vpn_service.get_client_data(user)
-
-            # Skip if no client data or subscription is unlimited
             if not client_data or client_data._expiry_time == -1:
                 continue
 
@@ -44,30 +56,34 @@ async def notify_users_with_expiring_subscription(
             expiry_datetime = datetime.fromtimestamp(
                 client_data._expiry_time / 1000, timezone.utc
             )
+            expiry_day = expiry_datetime.strftime("%Y%m%d")
             time_left = expiry_datetime - now
 
-            # Skip if not within the notification threshold
-            if not (timedelta(0) < time_left <= timedelta(hours=24)):
-                continue
+            for window, lower, upper in WINDOWS:
+                if not (lower < time_left <= upper):
+                    continue
 
-            # BUG: The button and expiry_time will not be translated
-            # (the translation logic needs to be changed outside the current context)
-            await notification_service.notify_by_id(
-                chat_id=user.tg_id,
-                text=i18n.gettext(
-                    "task:message:subscription_expiry",
-                    locale=user.language_code,
-                ).format(
-                    devices=client_data.max_devices,
-                    expiry_time=client_data.expiry_time,
-                ),
-                # reply_markup=keyboard_extend
-            )
+                dedup_key = REDIS_KEY_TEMPLATE.format(
+                    window=window, tg_id=user.tg_id, expiry_day=expiry_day
+                )
+                if not await redis.set(dedup_key, "true", nx=True, ex=14 * 86400):
+                    continue
 
-            await redis.set(user_notified_key, "true", ex=timedelta(hours=24))
-            logger.info(
-                f"[Background task] Sent expiry notification to user {user.tg_id}."
-            )
+                await notification_service.notify_by_id(
+                    chat_id=user.tg_id,
+                    text=i18n.gettext(
+                        MESSAGE_BY_WINDOW[window],
+                        locale=user.language_code,
+                    ).format(
+                        devices=client_data.max_devices,
+                        expiry_time=client_data.expiry_time,
+                    ),
+                )
+                logger.info(
+                    f"[Background task] Sent {window} expiry notification to user {user.tg_id}."
+                )
+                break
+
         logger.info("[Background task] Subscription check finished.")
 
 
@@ -87,3 +103,4 @@ def start_scheduler(
         next_run_time=datetime.now(tz=timezone.utc),
     )
     scheduler.start()
+    logger.info("Subscription expiry scheduler started.")

@@ -31,7 +31,8 @@ msgstr ""
 "💳 <b>Событие: Покупка завершена!</b>\n"
 "\n"
 "ID платежа: <blockquote><code>{payment_id}</code></blockquote>\n"
-"ID пользователя: <code>{user_id}</code>\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"Сумма: <b>{price} ₽</b>\n"
 "<code>{devices}</code> | <code>{duration}</code>"
 
 #: app/bot/payment_gateways/_gateway.py:159
@@ -40,8 +41,19 @@ msgstr ""
 "💳 <b>Событие: Покупка отменена!</b>\n"
 "\n"
 "ID платежа: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
-"ID пользователя: <code>{user_id}</code>\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"Сумма: <b>{price} ₽</b>\n"
 "<code>{devices}</code> | <code>{duration}</code>"
+
+#: app/bot/payment_gateways/_gateway.py
+msgid "payment:event:traffic_purchased"
+msgstr ""
+"💳 <b>Событие: Куплен пакет трафика!</b>\n"
+"\n"
+"ID платежа: <tg-spoiler><code>{payment_id}</code></tg-spoiler>\n"
+"Пользователь: {username} (<code>{user_id}</code>)\n"
+"Пакет: <b>+{gb} ГБ</b>\n"
+"Сумма: <b>{price} ₽</b>"
 
 #: app/bot/payment_gateways/cryptomus.py:42
 msgid "payment:gateway:cryptomus"
@@ -1315,6 +1327,26 @@ msgstr ""
 "\n"
 "Количество устройств: {devices}\n"
 "Заканчивается через: {expiry_time}"
+
+#: app/bot/tasks/subscription_expiry.py
+msgid "task:message:subscription_expiry_3d"
+msgstr ""
+"⏳ <b>До конца подписки осталось 3 дня</b>\n"
+"\n"
+"Количество устройств: {devices}\n"
+"Заканчивается: {expiry_time}\n"
+"\n"
+"Продлите подписку сейчас, чтобы VPN работал без перерыва."
+
+#: app/bot/tasks/subscription_expiry.py
+msgid "task:message:subscription_expired"
+msgstr ""
+"🔴 <b>Подписка закончилась!</b>\n"
+"\n"
+"Количество устройств: {devices}\n"
+"Закончилась: {expiry_time}\n"
+"\n"
+"Продлите подписку, чтобы восстановить доступ."
 
 #: app/bot/utils/formatting.py:18 app/bot/utils/formatting.py:20
 #: app/bot/utils/formatting.py:28

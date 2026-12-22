@@ -103,6 +103,10 @@ async def on_startup(
         vpn_service=services.vpn,
         notification_service=services.notification,
     )
+    tasks.daily_report.start_scheduler(
+        session_factory=db.session,
+        notification_service=services.notification,
+    )
 
 
 async def main() -> None:

@@ -86,6 +86,17 @@ class PaymentGateway(ABC):
                 user.tg_id,
                 _("traffic:message:purchased").format(gb=data.duration),
             )
+            await self.services.notification.notify_developer(
+                text=EVENT_PAYMENT_SUCCEEDED_TAG
+                + "\n\n"
+                + _("payment:event:traffic_purchased").format(
+                    payment_id=payment_id,
+                    user_id=user.tg_id,
+                    username=f"@{user.username}" if user.username else "—",
+                    gb=data.duration,
+                    price=f"{data.price:g}",
+                ),
+            )
             locale = user.language_code if user else DEFAULT_LANGUAGE
             with self.i18n.use_locale(locale):
                 await redirect_to_main_menu(
@@ -116,6 +127,8 @@ class PaymentGateway(ABC):
             + _("payment:event:payment_succeeded").format(
                 payment_id=payment_id,
                 user_id=user.tg_id,
+                username=f"@{user.username}" if user.username else "—",
+                price=f"{data.price:g}",
                 devices=format_device_count(data.devices),
                 duration=format_subscription_period(data.duration),
             ),
@@ -184,6 +197,8 @@ class PaymentGateway(ABC):
             + _("payment:event:payment_canceled").format(
                 payment_id=payment_id,
                 user_id=data.user_id,
+                username=f"@{transaction.user.username}" if transaction.user.username else "—",
+                price=f"{data.price:g}",
                 devices=format_device_count(data.devices),
                 duration=format_subscription_period(data.duration),
             ),
