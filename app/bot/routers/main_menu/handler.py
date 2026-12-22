@@ -33,6 +33,14 @@ async def prepare_main_menu_text(user: User, services: ServicesContainer) -> str
     connection = await services.vpn.server_pool_service.get_connection(user)
     server_name = connection.server.name if connection else "-"
 
+    total = getattr(client_data, "raw_traffic_total", 0)
+    used = getattr(client_data, "raw_traffic_used", 0)
+    if total and total > 0:
+        percent = used / total * 100
+        zone = "🟩" if percent < 70 else "🟨" if percent < 90 else "🟥"
+    else:
+        zone = "🟦"
+
     return _("main_menu:message:cabinet").format(
         name=user.first_name,
         expiry=client_data.expiry_time,
@@ -42,6 +50,7 @@ async def prepare_main_menu_text(user: User, services: ServicesContainer) -> str
         max_devices=client_data.max_devices,
         server=server_name,
         activity=client_data.last_online_human,
+        zone=zone,
     )
 
 

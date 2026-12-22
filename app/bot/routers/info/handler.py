@@ -37,10 +37,12 @@ async def callback_tariff(
                 continue
             try:
                 price_xtr = plan.get_price(currency="XTR", duration=duration)
-                stars = f" / {int(price_xtr)} ⭐"
+                stars = f" · <code>{int(price_xtr)} ⭐</code>"
             except KeyError:
                 stars = ""
-            lines.append(f"▪️ {duration} дней — {int(price_rub)} ₽{stars}")
+            lines.append(
+                f"▸ <b>{duration} дн</b> — <code>{int(price_rub)} ₽</code>{stars}"
+            )
 
     text = _("tariff:message:main").format(
         devices=devices,

@@ -757,13 +757,24 @@ msgstr ""
 
 msgid "main_menu:message:cabinet"
 msgstr ""
-"👤 {name}\n"
-"\n"
-"⏳ Осталось: {expiry}\n"
-"📊 Трафик: {traffic_used} / {traffic_total}\n"
-"📱 Устройства: {devices_online} / {max_devices}\n"
-"🖥 Сервер: {server}\n"
-"🟢 Активность: {activity}\n"
+"🛡 <b>SafeSurf</b> · подписка активна
+"
+"
+"
+"👤 {name}
+"
+"
+"
+"⏳ Осталось: <b>{expiry}</b>
+"
+"{zone} Трафик: <b>{traffic_used} / {traffic_total}</b>
+"
+"📱 Устройства: <b>{devices_online} / {max_devices}</b>
+"
+"🖥 Сервер: <b>{server}</b>
+"
+"🟢 Активность: <b>{activity}</b>
+"
 
 msgid "main_menu:message:cabinet_no_subscription"
 msgstr ""
