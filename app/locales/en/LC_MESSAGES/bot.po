@@ -1587,3 +1587,40 @@ msgstr "✅ User <code>{tg_id}</code> has been unbanned."
 
 msgid "admin:ban:not_banned"
 msgstr "User <code>{tg_id}</code> is not blacklisted."
+
+#: app/bot/middlewares/gating.py
+msgid "channel:button:subscribe"
+msgstr "📢 Subscribe"
+
+msgid "channel:message:required"
+msgstr "Please subscribe to our channel to use the bot."
+
+msgid "rules:button:accept"
+msgstr "✅ I accept"
+
+msgid "rules:message:default"
+msgstr ""
+"📜 <b>Terms of Service</b>\n"
+"\n"
+"By using this bot you agree to the terms of service.\n"
+"Subscriptions are provided «as is»; refunds are available within 3 days of purchase."
+
+#: app/bot/routers/admin_tools/keyboard.py
+msgid "admin_tools:button:tariff_editor"
+msgstr "💰 Tariffs"
+
+#: app/bot/routers/admin_tools/tariffs_handler.py
+msgid "tariff_editor:button:duration"
+msgstr "📅 {duration} days — {price} ₽"
+
+msgid "tariff_editor:message:main"
+msgstr "💰 <b>Tariff editor</b>\n\nPlan: {devices} devices.\nChoose a period to change its price (RUB):"
+
+msgid "tariff_editor:message:enter_price"
+msgstr "Enter the new price in ₽ for the {duration}-day period (integer only):"
+
+msgid "tariff_editor:message:invalid_price"
+msgstr "Invalid price. Enter a positive integer."
+
+msgid "tariff_editor:message:price_updated"
+msgstr "✅ Price for {duration} days updated: <b>{price} ₽</b>."

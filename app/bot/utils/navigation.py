@@ -72,6 +72,8 @@ class NavAdminTools(str, Enum):
     SYNC_SERVERS = "sync_servers"
     STATISTICS = "statistics"
     USER_EDITOR = "user_editor"
+    TARIFF_EDITOR = "tariff_editor"
+    TARIFF_EDIT_DURATION = "tariff_edit_duration"
 
     INVITE_EDITOR = "invite_editor"
     CREATE_INVITE = "create_invite"

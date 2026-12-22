@@ -8,5 +8,6 @@ from . import (
     restart_handler,
     server_handler,
     statistics_handler,
+    tariffs_handler,
     user_handler,
 )

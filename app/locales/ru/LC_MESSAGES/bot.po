@@ -1603,3 +1603,40 @@ msgstr "✅ Пользователь <code>{tg_id}</code> разблокиров
 
 msgid "admin:ban:not_banned"
 msgstr "Пользователь <code>{tg_id}</code> не в чёрном списке."
+
+#: app/bot/middlewares/gating.py
+msgid "channel:button:subscribe"
+msgstr "📢 Подписаться"
+
+msgid "channel:message:required"
+msgstr "Для использования бота подпишитесь на наш канал."
+
+msgid "rules:button:accept"
+msgstr "✅ Принимаю"
+
+msgid "rules:message:default"
+msgstr ""
+"📜 <b>Правила сервиса</b>\n"
+"\n"
+"Используя бота, вы соглашаетесь с условиями предоставления услуги.\n"
+"Подписка предоставляется «как есть»; возврат средств — в течение 3 дней с момента покупки."
+
+#: app/bot/routers/admin_tools/keyboard.py
+msgid "admin_tools:button:tariff_editor"
+msgstr "💰 Тарифы"
+
+#: app/bot/routers/admin_tools/tariffs_handler.py
+msgid "tariff_editor:button:duration"
+msgstr "📅 {duration} дн — {price} ₽"
+
+msgid "tariff_editor:message:main"
+msgstr "💰 <b>Редактор тарифов</b>\n\nТариф: {devices} устройств.\nВыберите период для изменения цены (RUB):"
+
+msgid "tariff_editor:message:enter_price"
+msgstr "Введите новую цену в ₽ для периода {duration} дн (только число):"
+
+msgid "tariff_editor:message:invalid_price"
+msgstr "Неверная цена. Введите целое число больше нуля."
+
+msgid "tariff_editor:message:price_updated"
+msgstr "✅ Цена для {duration} дн обновлена: <b>{price} ₽</b>."

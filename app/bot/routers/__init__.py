@@ -23,6 +23,7 @@ def include(app: Application, dispatcher: Dispatcher) -> None:
     dispatcher.include_routers(
         misc.error_handler.router,
         misc.notification_handler.router,
+        misc.rules_handler.router,
         main_menu.handler.router,
         info.handler.router,
         balance.router,
@@ -45,5 +46,6 @@ def include(app: Application, dispatcher: Dispatcher) -> None:
         admin_tools.restart_handler.router,
         admin_tools.server_handler.router,
         admin_tools.statistics_handler.router,
+        admin_tools.tariffs_handler.router,
         admin_tools.user_handler.router,
     )

@@ -191,7 +191,13 @@ async def main() -> None:
     MaintenanceMiddleware.set_mode(False)
 
     # Register middlewares
-    middlewares.register(dispatcher=dispatcher, i18n=i18n, session=db.session)
+    middlewares.register(
+        dispatcher=dispatcher,
+        i18n=i18n,
+        session=db.session,
+        config=config,
+        redis=storage.redis,
+    )
 
     # Register filters
     filters.register(

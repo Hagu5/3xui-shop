@@ -31,6 +31,12 @@ def admin_tools_keyboard(is_dev: bool) -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(
+            text=_("admin_tools:button:tariff_editor"),
+            callback_data=NavAdminTools.TARIFF_EDITOR,
+        )
+    )
+    builder.row(
+        InlineKeyboardButton(
             text=_("admin_tools:button:user_editor"),
             callback_data=NavAdminTools.USER_EDITOR,
         )
