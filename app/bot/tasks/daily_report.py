@@ -76,7 +76,7 @@ def start_scheduler(
     scheduler = AsyncIOScheduler()
     scheduler.add_job(
         send_daily_report,
-        CronTrigger(hour=10, minute=0),
+        CronTrigger(hour=5, minute=0),  # 10:00 Yekaterinburg (server runs in UTC)
         args=[session_factory, notification_service],
     )
     scheduler.start()

@@ -113,6 +113,7 @@ async def callback_referral(
     state: FSMContext,
     session: AsyncSession,
     config: Config,
+    services: ServicesContainer,
 ) -> None:
     logger.info(f"User {user.tg_id} opened referral page.")
 
