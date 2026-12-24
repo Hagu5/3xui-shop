@@ -659,6 +659,10 @@ BOT_ADMINS = [
     for admin_id in ENV.get("BOT_ADMINS", "").split(",")
     if admin_id.strip().lstrip("-").isdigit()
 ]
+# Aggregated team subscription: comma-separated upstream subscription URLs
+# (master panel, second server). Served at GET /teamsub (merged, deduped).
+TEAM_SUB_URLS = [u.strip() for u in ENV.get("TEAM_SUB_URLS", "").split(",") if u.strip()]
+TEAM_SUB_CACHE: dict = {"at": 0.0, "body": ""}
 
 SESSION: ClientSession | None = None
 INBOUNDS_CACHE: dict[str, tuple[float, list[dict]]] = {}
@@ -1513,6 +1517,54 @@ def _ticket_reply_form(ticket_id: int, vpn_id: str, status: str) -> str:
     )
 
 
+async def handle_teamsub(request: web.Request) -> web.Response:
+    """Aggregated team subscription: fetches all upstream sub URLs, merges
+    their config lines (dedup), returns a single base64 subscription body."""
+    if not TEAM_SUB_URLS:
+        return web.Response(status=404, text="not configured")
+    if time.time() - TEAM_SUB_CACHE["at"] < 60 and TEAM_SUB_CACHE["body"]:
+        return web.Response(
+            text=TEAM_SUB_CACHE["body"],
+            content_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="team"'},
+        )
+    session = await get_session()
+    lines: list[str] = []
+    errors: list[str] = []
+    for url in TEAM_SUB_URLS:
+        try:
+            async with session.get(url, timeout=ClientTimeout(total=12)) as response:
+                raw = (await response.text()).strip()
+            try:
+                import base64
+
+                decoded = base64.b64decode(raw).decode("utf-8", "replace")
+            except Exception:
+                decoded = raw
+            for line in decoded.splitlines():
+                line = line.strip()
+                if line and line not in lines:
+                    lines.append(line)
+        except Exception as exception:
+            logger.error(f"team-sub upstream failed {url}: {exception}")
+            errors.append(url)
+    if not lines:
+        return web.Response(status=502, text="all upstreams failed")
+    import base64
+
+    body = base64.b64encode("\n".join(lines).encode()).decode()
+    TEAM_SUB_CACHE["at"] = time.time()
+    TEAM_SUB_CACHE["body"] = body
+    logger.info(
+        f"[teamsub] merged {len(lines)} configs from {len(TEAM_SUB_URLS) - len(errors)}/{len(TEAM_SUB_URLS)} upstreams"
+    )
+    return web.Response(
+        text=body,
+        content_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="team"'},
+    )
+
+
 async def handle_root(request: web.Request) -> web.Response:
     raise web.HTTPFound(f"https://t.me/{await resolve_bot_username()}")
 
@@ -1526,6 +1578,7 @@ def main() -> None:
     app.router.add_post("/app", handle_mini_app)
     app.router.add_post("/buy", handle_buy)
     app.router.add_post("/ticket", handle_ticket_create)
+    app.router.add_get("/teamsub", handle_teamsub)
     app.router.add_get("/ticket/{ticket_id}", handle_ticket_view)
     app.router.add_post("/ticket/{ticket_id}/reply", handle_ticket_reply)
 
