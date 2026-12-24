@@ -1567,6 +1567,81 @@ async def handle_teamsub(request: web.Request) -> web.Response:
     )
 
 
+S2_RELAY_SUB_URL = ENV.get(
+    "S2_RELAY_SUB_URL",
+    "https://83.147.232.128/315qi99z98o3qjfn/3e7inuxvjcl4gxq1",
+)
+S2_RELAY_CACHE: dict = {"at": 0.0, "body": ""}
+_S2_IP = "83.147.232.128"
+_RELAY_HOST = "157.228.152.16"
+
+
+async def handle_s2sub(request: web.Request) -> web.Response:
+    """S2 subscription rewritten to go through the S1 relay.
+
+    reality/xhttp/hysteria2 -> S1:15443 (stream passthrough), ss -> S1:18388,
+    ws/vmess/grpc -> S1:443 (nginx http locations proxy to S2:443)."""
+    if not S2_RELAY_SUB_URL:
+        return web.Response(status=404, text="not configured")
+    if time.time() - S2_RELAY_CACHE["at"] < 60 and S2_RELAY_CACHE["body"]:
+        return web.Response(
+            text=S2_RELAY_CACHE["body"],
+            content_type="text/plain",
+            charset="utf-8",
+            headers={"Content-Disposition": 'attachment; filename="s2-team"'},
+        )
+    import base64
+    import json
+
+    session = await get_session()
+    try:
+        async with session.get(S2_RELAY_SUB_URL, timeout=ClientTimeout(total=12)) as response:
+            raw = (await response.text()).strip()
+    except Exception as exception:
+        logger.error(f"s2sub upstream failed: {exception}")
+        return web.Response(status=502, text="upstream failed")
+    try:
+        decoded = base64.b64decode(raw).decode("utf-8", "replace")
+    except Exception:
+        decoded = raw
+    rewritten: list[str] = []
+    for line in decoded.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("vmess://"):
+            try:
+                payload = json.loads(base64.b64decode(line[len("vmess://"):]).decode())
+                if payload.get("add") == _S2_IP:
+                    payload["add"] = _RELAY_HOST
+                line = "vmess://" + base64.b64encode(
+                    json.dumps(payload).encode()
+                ).decode()
+            except Exception:
+                pass
+        elif line.startswith("ss://"):
+            line = line.replace(f"{_S2_IP}:8388", f"{_RELAY_HOST}:18388")
+        elif (
+            line.startswith("hysteria2://")
+            or "security=reality" in line
+            or "type=xhttp" in line
+        ):
+            line = line.replace(f"{_S2_IP}:443", f"{_RELAY_HOST}:15443")
+        else:
+            line = line.replace(f"{_S2_IP}:443", f"{_RELAY_HOST}:443")
+        rewritten.append(line)
+    body = base64.b64encode("\n".join(rewritten).encode()).decode()
+    S2_RELAY_CACHE["at"] = time.time()
+    S2_RELAY_CACHE["body"] = body
+    logger.info(f"[s2sub] relayed {len(rewritten)} configs")
+    return web.Response(
+        text=body,
+        content_type="text/plain",
+        charset="utf-8",
+        headers={"Content-Disposition": 'attachment; filename="s2-team"'},
+    )
+
+
 async def handle_root(request: web.Request) -> web.Response:
     raise web.HTTPFound(f"https://t.me/{await resolve_bot_username()}")
 
@@ -1581,6 +1656,7 @@ def main() -> None:
     app.router.add_post("/buy", handle_buy)
     app.router.add_post("/ticket", handle_ticket_create)
     app.router.add_get("/teamsub", handle_teamsub)
+    app.router.add_get("/s2sub", handle_s2sub)
     app.router.add_get("/ticket/{ticket_id}", handle_ticket_view)
     app.router.add_post("/ticket/{ticket_id}/reply", handle_ticket_reply)
 
