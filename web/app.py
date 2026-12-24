@@ -1525,7 +1525,8 @@ async def handle_teamsub(request: web.Request) -> web.Response:
     if time.time() - TEAM_SUB_CACHE["at"] < 60 and TEAM_SUB_CACHE["body"]:
         return web.Response(
             text=TEAM_SUB_CACHE["body"],
-            content_type="text/plain; charset=utf-8",
+            content_type="text/plain",
+            charset="utf-8",
             headers={"Content-Disposition": 'attachment; filename="team"'},
         )
     session = await get_session()
@@ -1560,7 +1561,8 @@ async def handle_teamsub(request: web.Request) -> web.Response:
     )
     return web.Response(
         text=body,
-        content_type="text/plain; charset=utf-8",
+        content_type="text/plain",
+        charset="utf-8",
         headers={"Content-Disposition": 'attachment; filename="team"'},
     )
 
