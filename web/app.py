@@ -1621,6 +1621,11 @@ async def handle_s2sub(request: web.Request) -> web.Response:
                 pass
         elif line.startswith("ss://"):
             line = line.replace(f"{_S2_IP}:8388", f"{_RELAY_HOST}:18388")
+        elif line.startswith("tuic://"):
+            line = line.replace(f"{_S2_IP}:8444", f"{_RELAY_HOST}:18444")
+            if "sni=" not in line:
+                sep = "&" if "?" in line else "?"
+                line = f"{line}{sep}sni={_S2_IP}"
         elif (
             line.startswith("hysteria2://")
             or "security=reality" in line
